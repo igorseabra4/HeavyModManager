@@ -549,7 +549,7 @@ public partial class CreateMod : Form
         }
 
         var iniFile = INIFile.FromPath(modIniPath);
-        var ogIniFile = INIFile.FromPath(Path.Combine(ModManager.GameBackupINIPath, ModManager.GameIniFileName(prevGame)));
+        var ogIniFile = INIFile.FromPath(ModManager.GameBackupINIPath);
         var result = new List<string>();
 
         if (!string.IsNullOrWhiteSpace(richTextBoxINIValues.Text))

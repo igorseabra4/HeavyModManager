@@ -46,9 +46,6 @@ public partial class MainForm : Form
         if (ModManager.CheckForUpdatesOnStartup)
             TryUpdate();
 
-        if (ModManager.CurrentPlatform == GamePlatform.Unknown)
-            ModManager.CurrentPlatform = DefaultPlatform;
-
         comboBoxPlatform.Items.Clear();
         if (ModManager.CurrentGame == Game.Null)
             comboBoxGame.SelectedIndex = -1;
@@ -62,6 +59,16 @@ public partial class MainForm : Form
                 }
         }
 
+        ModManager.CurrentPlatform = settings.CurrentPlatform != GamePlatform.Unknown ? settings.CurrentPlatform : DefaultPlatform;
+
+        for (int i = 0; i < comboBoxPlatform.Items.Count; i++)
+            if (((ComboBoxPlatformItem)comboBoxPlatform.Items[i]).Platform == ModManager.CurrentPlatform)
+            {
+                comboBoxPlatform.SelectedIndex = i;
+                break;
+            }
+        if (comboBoxPlatform.Items.Count > 0 && comboBoxPlatform.SelectedIndex < 0)
+            comboBoxPlatform.SelectedIndex = 0;
 
         labelModInfo.AutoSize = true;
         labelModInfo.MaximumSize = new Size(panelLabelModInfo.Width - SystemInformation.VerticalScrollBarWidth, 0);
@@ -929,9 +936,9 @@ public partial class MainForm : Form
             RunGame();
     }
 
-    private async Task<bool> ApplyMods(bool createIso = true)
+    private async Task<bool> ApplyMods(bool createIso = true, string? specificMod = null, string? bootLevel = null)
     {
-        var result = await ModManager.ApplyMods(createIso);
+        var result = await ModManager.ApplyMods(createIso, specificMod, bootLevel);
 
         if (result == ModManager.Result.MissingXdvdfs)
             return await PromptToDownloadXdvdfs();
@@ -1158,9 +1165,7 @@ public partial class MainForm : Form
             var run = await Task.Run(async () =>
             {
                 ModManager.ResetGameFromBackup();
-
                 return await ApplyMods(false);
-
             });
             if (!run)
                 return;

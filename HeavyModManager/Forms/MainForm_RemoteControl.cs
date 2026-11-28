@@ -72,13 +72,32 @@ public partial class MainForm
                     return;
             }
         }
+        GamePlatform messagePlatform = GamePlatform.Unknown;
+        if (parse.Length > 2)
+        {
+            switch (parse[2])
+            {
+                case "PS2":
+                    messagePlatform = GamePlatform.PlayStation2;
+                    break;
+                case "GameCube":
+                    messagePlatform = GamePlatform.GameCube;
+                    break;
+                case "Xbox":
+                    messagePlatform = GamePlatform.Xbox;
+                    break;
+                default:
+                    return;
+            }
+        }
+        
         string? scene = null;
-        if (parse.Length > 2 && parse[2].Length == 4)
-            scene = parse[2];
+        if (parse.Length > 3 && parse[3].Length == 4)
+            scene = parse[3];
 
         string? modId = null;
-        if (parse.Length > 3)
-            modId = parse[3];
+        if (parse.Length > 4)
+            modId = parse[4];
 
         DialogResult dr;
         if (_remoteMessageDisplayed)
@@ -94,8 +113,14 @@ public partial class MainForm
             if (messageGame != ModManager.CurrentGame)
                 result.AppendLine($"- Set game to {messageGame}");
             if (modId != null)
+            {
                 result.AppendLine($"- Enable mod {modId} if it exists");
-            result.AppendLine($"- Apply mods");
+                result.AppendLine($"- Apply mod {modId} if it exists");
+            }
+            else
+            {
+                result.AppendLine($"- Apply mods");
+            }
             if (scene != null)
                 result.AppendLine($"- Set boot level to {scene}");
             result.AppendLine($"- Launch game");
@@ -110,7 +135,8 @@ public partial class MainForm
             ModManager.DeveloperMode = true;
             developerModeToolStripMenuItem.Checked = true;
 
-            comboBoxGame.SelectedItem = comboBoxGame.Items.Cast<ComboBoxGameItem>().First(item => item.Game == messageGame);
+            comboBoxGame.SelectedItem = comboBoxGame.Items.Cast<ComboBoxGameItem>().FirstOrDefault(item => item.Game == messageGame);
+            comboBoxPlatform.SelectedItem = comboBoxPlatform.Items.Cast<ComboBoxPlatformItem>().FirstOrDefault(item => item.Platform == messagePlatform);
 
             if (ModManager.CurrentGameSettings.Mods.Contains(modId) && !ModManager.CurrentGameSettings.ActiveMods.Contains(modId))
             {
@@ -127,13 +153,10 @@ public partial class MainForm
             ModManager.Invalidate();
             Enabled = false;
             ModManager.CloseEmulator();
-            await ApplyMods();
-
-            var tempIniMod = new Mod() { INIReplacements = $"BOOT={scene}" };
-            tempIniMod.ApplyIniPatches();
+            if (await ApplyMods(true, modId, scene))
+                RunGame();
 
             Enabled = true;
-            RunGame();
         }
 
         UpdateDeveloperMode();

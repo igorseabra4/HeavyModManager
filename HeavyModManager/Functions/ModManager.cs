@@ -626,7 +626,7 @@ public static class ModManager
         return true;
     }
 
-    public static async Task<Result> ApplyMods(bool createIso)
+    public static async Task<Result> ApplyMods(bool createIso, string? specificMod, string? bootLevel)
     {
         if (!Directory.Exists(GameGamePath) && !ResetGameFromBackup())
             return Result.Error;
@@ -643,8 +643,16 @@ public static class ModManager
         var modsUsingCustomGameId = 0;
         string? gcGameId = null;
 
-        foreach (var modId in CurrentGameSettings.Mods) // Loop in this order to maintain priority of latest
-            if (CurrentGameSettings.ActiveMods.Contains(modId))
+        var mods = CurrentGameSettings.Mods;
+        if (specificMod != null)
+        {
+            mods = [.. mods.Where(mod => mod == specificMod)];
+            if (mods.Count == 0)
+                mods = CurrentGameSettings.Mods;
+        }
+
+        foreach (var modId in mods) // Loop in this order to maintain priority of latest
+            if (CurrentGameSettings.ActiveMods.Contains(modId) || (specificMod != null && modId == specificMod))
             {
                 var modJsonPath = GetModJsonPath(modId);
                 var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
@@ -696,6 +704,12 @@ public static class ModManager
 
             if (patchesExecutable)
                 File.WriteAllBytes(GameExecutablePath, executable);
+        }
+
+        if (bootLevel != null)
+        {
+            var tempIniMod = new Mod() { INIReplacements = $"BOOT={bootLevel}" };
+            tempIniMod.ApplyIniPatches();
         }
 
         if (CurrentPlatform != GamePlatform.GameCube && createIso) // need to build iso
@@ -971,10 +985,11 @@ public static class ModManager
                 DiscImage.CreateFile(GameGamePath, path);
                 break;
             case GamePlatform.PlayStation2:
+            {
+                if (ImgBurnPath == "" || !File.Exists(ImgBurnPath))
+                    return Result.MissingImgBurn;
+                try
                 {
-                    if (ImgBurnPath == "" || !File.Exists(ImgBurnPath))
-                        return Result.MissingImgBurn;
-
                     var psiPs2 = new ProcessStartInfo
                     {
                         FileName = ImgBurnPath,
@@ -1018,18 +1033,25 @@ public static class ModManager
 
                     if (processPs2.ExitCode != 0)
                         throw new Exception($"Error creating PS2 ISO (exit code {processPs2.ExitCode}): {errorPs2}");
-
+                }
+                catch
+                {
+                    return Result.Error;
+                }
+                finally
+                {
                     string mdsPath = Path.ChangeExtension(path, ".mds");
                     if (File.Exists(mdsPath))
                         File.Delete(mdsPath);
-
-                    break;
                 }
+                break;
+            }
             case GamePlatform.Xbox:
+            {
+                if (!XdvdfsIsDownloaded)
+                    return Result.MissingXdvdfs;
+                try
                 {
-                    if (!XdvdfsIsDownloaded)
-                        return Result.MissingXdvdfs;
-
                     var psi = new ProcessStartInfo
                     {
                         FileName = XdvdfsPath,
@@ -1052,9 +1074,13 @@ public static class ModManager
 
                     if (!string.IsNullOrEmpty(error))
                         throw new Exception("Error creating Xbox ISO: " + error);
-
-                    break;
                 }
+                catch
+                {
+                    return Result.Error;
+                }
+                break;
+            }
         }
         return Result.Success;
     }
