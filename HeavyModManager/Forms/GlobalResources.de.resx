@@ -198,6 +198,11 @@ Es befindet sich normalerweise unter "AppData" oder "Documents\Dolphin Emulator"
   <data name="error" xml:space="preserve">
     <value>Fehler</value>
   </data>
+  <data name="emulatorPathNotSetTooltip" xml:space="preserve">
+    <value>Der Pfad zur ausführbaren Datei von {0} ist nicht festgelegt.
+
+Bitte öffnen Sie Einstellungen &gt; Emulatoreinstellungen und wählen Sie die ausführbare Datei von {0} aus.</value>
+  </data>
   <data name="isoOrMainDol" xml:space="preserve">
     <value>ISO oder main.dol</value>
   </data>
