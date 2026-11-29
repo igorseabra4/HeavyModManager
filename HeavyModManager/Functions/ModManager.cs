@@ -270,6 +270,7 @@ public static class ModManager
 
 
     public static bool CheckForUpdatesOnStartup { get; set; }
+    public static DateTimeOffset? LastUpdateCheckUtc { get; set; }
     public static bool DeveloperMode { get; set; }
     public static string DolphinPath { get; set; }
     public static string DolphinFolderPath { get; set; }
@@ -327,6 +328,7 @@ public static class ModManager
         settings.PCSX2CommandLineArgs = PCSX2CommandLineArgs;
 
         settings.CheckForUpdatesOnStartup = CheckForUpdatesOnStartup;
+        settings.LastUpdateCheckUtc = LastUpdateCheckUtc;
         settings.DeveloperMode = DeveloperMode;
         settings.Icon = IconManager.CurrentIcon;
         settings.Language = CultureInfo.CurrentCulture.TwoLetterISOLanguageName;
@@ -372,6 +374,7 @@ public static class ModManager
         DolphinFolderPath = (string.IsNullOrWhiteSpace(settings.DolphinFolderPath) && Directory.Exists(defaultDolphinFolderPath)) ? defaultDolphinFolderPath : settings.DolphinFolderPath;
 
         CheckForUpdatesOnStartup = settings.CheckForUpdatesOnStartup;
+        LastUpdateCheckUtc = settings.LastUpdateCheckUtc;
         DefaultModAuthor = settings.DefaultModAuthor;
 
         if (settings.Version >= 2)

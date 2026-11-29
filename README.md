@@ -1,15 +1,21 @@
 # Heavy Mod Manager
 ![HeavyModManager_DgMBEaWLCN](https://github.com/user-attachments/assets/1590df65-7796-4fb1-bb18-1a326c4a4760)
 
-Heavy Mod Manager is a mod manager for GameCube and Wii games emulated on Dolphin, built with Heavy Iron Studios games in mind.
+Heavy Mod Manager is a mod manager for Heavy Iron Studios games.
 
-It is intended for use on the following games:
+It currently suppports the following games on three platforms (GameCube, PlayStation 2 and Xbox):
 - Scooby-Doo! Night of 100 Frights
 - SpongeBob SquarePants: Battle for Bikini Bottom
 - The SpongeBob SquarePants Movie
 - The Incredibles
 - The Incredibles: Rise of the Underminer
 - Ratatouille (January 18th, 2006 Prototype)
+
+Heavy Mod Manager can apply compatible mods and build a ISO file of the modded game, or launch an emulator directly.
+
+It is designed to be used with Dolphin Emulator for GameCube games, PCSX2 for PlayStation 2 games, and Xemu for Xbox games.
+
+No original game files, mod files or emulators are included with Heavy Mod Manager, and you must provide your own to use it.
 
 ## Installation
 > [!IMPORTANT]

@@ -1,7 +1,5 @@
-﻿using HeavyModManager.Classes;
-using HeavyModManager.Forms;
-using System.IO.Compression;
-using System.Text.Json;
+﻿using HeavyModManager.Forms;
+using System.Diagnostics;
 
 namespace HeavyModManager.Functions
 {
@@ -10,6 +8,7 @@ namespace HeavyModManager.Functions
         Updated,
         UserDeclined,
         NoUpdateAvailable,
+        Throttled,
         Error
     }
 
@@ -18,81 +17,63 @@ namespace HeavyModManager.Functions
     /// </summary>
     public static class AutomaticUpdater
     {
+        private static string? pendingReleasePath;
+
+        public static bool ShouldCheckForUpdates(DateTimeOffset? lastCheck, DateTimeOffset now, bool throttle)
+        {
+            return !throttle || !lastCheck.HasValue || lastCheck.Value > now ||
+                now - lastCheck.Value >= TimeSpan.FromHours(21);
+        }
 
         /// <summary>
-        /// Attempts to update the mod manager application.
+        /// Attempts to update the mod manager application via the external updater process.
         /// </summary>
-        /// <returns>true if the update was successful, otherwise false</returns>
-        public static async Task<UpdateResult> Update()
+        public static async Task<UpdateResult> Update(bool throttle = false)
         {
+            if (!ShouldCheckForUpdates(ModManager.LastUpdateCheckUtc, DateTimeOffset.UtcNow, throttle))
+                return UpdateResult.Throttled;
+
             try
             {
-                string versionInfoURL = "https://raw.githubusercontent.com/igorseabra4/HeavyModManager/master/Resources/ModManagerVersion.json";
+                string updaterPath = Path.Combine(Application.StartupPath, "Updater.exe");
+                if (!File.Exists(updaterPath))
+                    throw new FileNotFoundException("Updater.exe not found.", updaterPath);
 
-                var client = new HttpClient();
-                string updatedJson = await client.GetStringAsync(versionInfoURL);
-                var updatedVersion = JsonSerializer.Deserialize<ModManagerVersion>(updatedJson);
-                var oldVersion = ModManagerVersion.GetCurrent();
-
-                if (updatedVersion == null || oldVersion.Version == updatedVersion.Version)
-                    return UpdateResult.NoUpdateAvailable;
-
-                string messageText =
-                    $"{GlobalResources.updateAvailable} {GlobalResources.programName} {updatedVersion.Version}." +
-                    $"\n\n{updatedVersion.Description}\n\n{GlobalResources.downloadPrompt}";
-
-                DialogResult d = MessageBox.Show(messageText,
-                    GlobalResources.updateAvailableTitle,
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Information);
-
-                if (d == DialogResult.Yes)
+                string releasePath = Path.Combine(Path.GetTempPath(), $"HeavyModManager_release_{Guid.NewGuid():N}.json");
+                using var process = new Process
                 {
-                    // FIXME : Hard-coded file name breaks updates if the release .zip filename is different
-                    string updatedFileName = $"HeavyModManager_{updatedVersion.Version}.zip";
-                    string updatedURL = $"https://github.com/igorseabra4/HeavyModManager/releases/download/{updatedVersion.Version}/{updatedFileName}";
-
-                    var tempDir = Path.Combine(Application.StartupPath, "temp");
-                    if (!Directory.Exists(tempDir))
-                        Directory.CreateDirectory(tempDir);
-
-                    string updatedZipFilePath = Path.Combine(tempDir, updatedFileName);
-
-                    using (var zipFileStream = await client.GetStreamAsync(updatedURL))
-                    using (var writer = new BinaryWriter(new FileStream(updatedZipFilePath, FileMode.Create)))
-                        zipFileStream.CopyTo(writer.BaseStream);
-
-                    var oldDirPath = Path.Combine(Application.StartupPath, "HeavyModManager_old");
-                    if (!Directory.Exists(oldDirPath))
-                        Directory.CreateDirectory(oldDirPath);
-
-                    var fileNames = new string[]
+                    StartInfo = new ProcessStartInfo
                     {
-                        "HeavyModManager.deps.json", // not needed
-                        "HeavyModManager.dll",
-                        "HeavyModManager.exe",
-                        "HeavyModManager.pdb", // not needed
-                        "HeavyModManager.runtimeconfig.json",
-                        "HipHopFile.dll",
-                        "HipHopFile.pdb", // not needed
-                    };
-
-                    foreach (var file in fileNames)
-                    {
-                        var oldFilePath = Path.Combine(Application.StartupPath, file);
-                        if (File.Exists(oldFilePath))
-                            File.Move(oldFilePath, Path.Combine(oldDirPath, file), true);
+                        FileName = updaterPath,
+                        WorkingDirectory = Application.StartupPath,
+                        UseShellExecute = false,
                     }
+                };
+                process.StartInfo.ArgumentList.Add("--check");
+                process.StartInfo.ArgumentList.Add(releasePath);
 
-                    ZipFile.ExtractToDirectory(updatedZipFilePath, Application.StartupPath);
+                if (!process.Start())
+                    throw new InvalidOperationException("Could not start updater process.");
 
-                    File.Delete(updatedZipFilePath);
-                    Directory.Delete(tempDir);
+                await process.WaitForExitAsync();
 
-                    return UpdateResult.Updated;
+                if (process.ExitCode == 0)
+                {
+                    if (!File.Exists(releasePath))
+                        throw new InvalidDataException("The updater did not save the selected release.");
+                    pendingReleasePath = releasePath;
                 }
 
-                return UpdateResult.UserDeclined;
+                UpdateResult result = process.ExitCode switch
+                {
+                    0 => UpdateResult.Updated,
+                    1 => UpdateResult.NoUpdateAvailable,
+                    2 => UpdateResult.UserDeclined,
+                    _ => UpdateResult.Error,
+                };
+                if (result != UpdateResult.Error)
+                    ModManager.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
+                return result;
             }
             catch (Exception ex)
             {
@@ -108,22 +89,38 @@ namespace HeavyModManager.Functions
             }
         }
 
-        /// <summary>
-        /// Recursively deletes a directory and all its contents.
-        /// </summary>
-        /// <param name="directory">The directory to delete</param>
-        private static void RecursiveDelete(string directory)
+        public static void CloseForUpdate(Form form)
         {
-            if (!Directory.Exists(directory))
-                return;
-
-            foreach (var dir in Directory.GetDirectories(directory))
-                RecursiveDelete(dir);
-
-            foreach (var s in Directory.GetFiles(directory))
-                File.Delete(s);
-
-            Directory.Delete(directory);
+            string releasePath = pendingReleasePath ?? throw new InvalidOperationException("No update has been selected.");
+            pendingReleasePath = null;
+            FormClosedEventHandler onClosed = (_, _) =>
+            {
+                try
+                {
+                    var start = new ProcessStartInfo(Path.Combine(Application.StartupPath, "Updater.exe"))
+                    {
+                        WorkingDirectory = Application.StartupPath,
+                        UseShellExecute = false,
+                    };
+                    start.ArgumentList.Add("--apply");
+                    start.ArgumentList.Add(Application.ExecutablePath);
+                    start.ArgumentList.Add(releasePath);
+                    start.ArgumentList.Add(Environment.ProcessId.ToString());
+                    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the update installer.");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(GlobalResources.errorCheckingForUpdates + " " + ex.Message,
+                        GlobalResources.errorCheckingForUpdatesTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+            form.FormClosed += onClosed;
+            form.Close();
+            if (!form.IsDisposed)
+            {
+                form.FormClosed -= onClosed;
+                File.Delete(releasePath);
+            }
         }
     }
 }

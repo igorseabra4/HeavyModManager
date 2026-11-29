@@ -67,6 +67,9 @@ public class ModManagerSettings
     [JsonInclude]
     public bool CheckForUpdatesOnStartup { get; set; }
 
+    [JsonInclude]
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+
     /// <summary>
     /// Whether the application is on Developer Mode.
     /// </summary>

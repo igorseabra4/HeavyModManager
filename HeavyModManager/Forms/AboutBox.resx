@@ -179,7 +179,7 @@
     <value>2</value>
   </data>
   <data name="labelCopyright.Text" xml:space="preserve">
-    <value>© 2025 igorseabra4 &amp;&amp; friends</value>
+    <value>© 2026 Heavy Iron Modding</value>
   </data>
   <data name="labelCopyright.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
     <value>MiddleLeft</value>
@@ -215,15 +215,15 @@
     <value>3</value>
   </data>
   <data name="textBoxDescription.Text" xml:space="preserve">
-    <value>Heavy Mod Manager is a mod manager for Heavy Iron Studios games on the Dolphin emulator (GameCube and Wii), made by igorseabra4 on .NET 10.
+    <value>Heavy Mod Manager is a mod manager for Heavy Iron Studios games, built with .NET 10.
 
-For documentation and use guide, please consult the Heavy Iron Modding wiki, linked below.
+For documentation and usage instructions, visit the Heavy Iron Modding Wiki.
 
-For questions, suggestions, issues or any other reasons, you can reach me and the rest of the community on Discord: please join the Heavy Iron Modding server, linked below.
+For questions, suggestions, issues, or anything else, join me and the community on the Heavy Iron Modding Discord server.
 
-For the source code, the GitHub repository is linked below.
+The source code is available in the GitHub repository.
 
-~igorseabra4</value>
+Thank you for using Heavy Mod Manager!</value>
   </data>
   <data name="&gt;&gt;textBoxDescription.Name" xml:space="preserve">
     <value>textBoxDescription</value>

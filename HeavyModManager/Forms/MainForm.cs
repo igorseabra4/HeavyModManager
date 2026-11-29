@@ -43,9 +43,6 @@ public partial class MainForm : Form
         developerModeToolStripMenuItem.Checked = ModManager.DeveloperMode;
         checkForUpdatesOnStartupToolStripMenuItem.Checked = ModManager.CheckForUpdatesOnStartup;
 
-        if (ModManager.CheckForUpdatesOnStartup)
-            TryUpdate();
-
         comboBoxPlatform.Items.Clear();
         if (ModManager.CurrentGame == Game.Null)
             comboBoxGame.SelectedIndex = -1;
@@ -271,34 +268,45 @@ public partial class MainForm : Form
         }
     }
 
+    private bool updateCheckInProgress;
+
     private async void TryUpdate(bool showMessageIfNotAvailable = false)
     {
-        switch (await AutomaticUpdater.Update())
+        if (updateCheckInProgress)
+            return;
+
+        updateCheckInProgress = true;
+        try
         {
-            case UpdateResult.Updated:
-                Close();
-                System.Diagnostics.Process.Start(Path.Combine(Application.StartupPath, "HeavyModManager.exe"));
-                break;
-            case UpdateResult.NoUpdateAvailable:
-                if (showMessageIfNotAvailable)
-                    MessageBox.Show(GlobalResources.noUpdateAvailable, GlobalResources.noUpdateAvailable, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                break;
+            UpdateResult result = await AutomaticUpdater.Update(throttle: !showMessageIfNotAvailable);
+            if (result is UpdateResult.Updated or UpdateResult.NoUpdateAvailable or UpdateResult.UserDeclined)
+                SaveSettings();
+
+            switch (result)
+            {
+                case UpdateResult.Updated:
+                    AutomaticUpdater.CloseForUpdate(this);
+                    break;
+                case UpdateResult.NoUpdateAvailable:
+                    if (showMessageIfNotAvailable)
+                        MessageBox.Show(GlobalResources.noUpdateAvailable, GlobalResources.noUpdateAvailable, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    break;
+            }
+        }
+        finally
+        {
+            updateCheckInProgress = false;
         }
     }
 
     private void MainForm_Shown(object sender, EventArgs e)
     {
+        if (ModManager.CheckForUpdatesOnStartup)
+            TryUpdate();
+
         if (showOnboarding)
-        {
-            MessageBox.Show(
-                "It looks like your first time running Heavy Mod Manager.\n\n" +
-                "You can find instructions at heavyironmodding.org.\n" +
-                "Feel free to ask for help in the Heavy Iron Modding Discord, under Help > About.",
-                "Welcome",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information
-            );
-        }
+            aboutToolStripMenuItem.PerformClick();
+
         ShowToolTip();
     }
 

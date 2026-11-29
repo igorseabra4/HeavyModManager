@@ -2,12 +2,15 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows8.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>Resources\icon_rainbow.ico</ApplicationIcon>
     <StartupObject>HeavyModManager.Program</StartupObject>
+    <HMMBuildVersion Condition="'$(HMMBuildVersion)' == '' and '$(Version)' == ''">$([System.DateTime]::UtcNow.ToString("yyyy.MM.dd"))-beta</HMMBuildVersion>
+    <InformationalVersion Condition="'$(HMMBuildVersion)' != ''">$(HMMBuildVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

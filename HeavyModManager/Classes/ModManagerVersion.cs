@@ -28,5 +28,11 @@ public class ModManagerVersion
         FileName = fileName;
     }
 
-    public static ModManagerVersion GetCurrent() => new("v2026.02.24", "", "HeavyModManager_v2026.02.24.zip");
+    public static ModManagerVersion GetCurrent()
+    {
+        string version = System.Diagnostics.FileVersionInfo.GetVersionInfo(Application.ExecutablePath).ProductVersion
+            ?? throw new InvalidOperationException("The application version is missing.");
+        version = version.Split('+')[0];
+        return new($"v{version}", "", $"HeavyModManager_v{version}.zip");
+    }
 }
