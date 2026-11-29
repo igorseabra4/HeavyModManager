@@ -366,10 +366,7 @@ public partial class MainForm : Form
 
         PopulateModList();
 
-        buttonRestoreBackupDev.Enabled = CanApplyMods;
-        buttonRunGameDev.Enabled = CanApplyMods;
-        buttonSaveIso.Enabled = CanSaveIso;
-        buttonRunGame.Enabled = CanApplyMods;
+        UpdateActionButtons();
 
         buttonRunGame.Text = GetPlayButtonText(ModManager.CurrentPlatform);
 
@@ -406,10 +403,7 @@ public partial class MainForm : Form
         PopulateModList();
         ShowToolTip();
 
-        buttonRunGame.Enabled = CanApplyMods;
-        buttonRestoreBackupDev.Enabled = CanApplyMods;
-        buttonRunGameDev.Enabled = CanApplyMods;
-        buttonSaveIso.Enabled = CanSaveIso;
+        UpdateActionButtons();
 
         SaveSettings();
         UpdatePlatformIcon();
@@ -421,6 +415,14 @@ public partial class MainForm : Form
 
     private bool CanSaveIso => comboBoxGame.SelectedIndex != -1 &&
         ModManager.GameBackupExists();
+
+    private void UpdateActionButtons()
+    {
+        buttonRunGame.Enabled = CanApplyMods;
+        buttonRunGameDev.Enabled = CanApplyMods;
+        buttonRestoreBackupDev.Enabled = CanApplyMods;
+        buttonSaveIso.Enabled = CanSaveIso;
+    }
 
     private readonly ToolTip toolTip;
 
@@ -449,10 +451,24 @@ public partial class MainForm : Form
             if (!ModManager.GameBackupExists())
                 toolTip.Show(GlobalResources.noBackupTooltip, comboBoxGame, tooltipX, tooltipY, tooltipDurationMs);
             //toolTip.Show("You do not have a backup for this game.\nPlease click on \"Create Backup\" and select the game's ISO file.", comboBoxGame, 0, 24, 8 * 1000);
+            else if (!ModManager.EmulatorPathIsSet(ModManager.CurrentPlatform))
+                toolTip.Show(GetEmulatorPathNotSetTooltip(), comboBoxGame, tooltipX, tooltipY, tooltipDurationMs);
             else if (listViewMods.Items.Count == 0)
                 toolTip.Show(GlobalResources.noModsTooltip, comboBoxGame, tooltipX, tooltipY, tooltipDurationMs);
-            //toolTip.Show("You do not have mods for this game.\nPlease click on \"Add Mods\" and select a mod ZIP file.", comboBoxGame, 0, 24, 8 * 1000);
         }
+    }
+
+    private string GetEmulatorPathNotSetTooltip()
+    {
+        string emulator = ModManager.CurrentPlatform switch
+        {
+            GamePlatform.GameCube => "Dolphin",
+            GamePlatform.PlayStation2 => "PCSX2",
+            GamePlatform.Xbox => "xemu",
+            _ => "emulator"
+        };
+
+        return string.Format(GlobalResources.emulatorPathNotSetTooltip, emulator);
     }
 
     private void createModToolStripMenuItem_Click(object sender, EventArgs e)
@@ -564,6 +580,8 @@ public partial class MainForm : Form
         }
 
         UpdateStatusLabel();
+        UpdateActionButtons();
+        ShowToolTip();
     }
 
     private static ListViewItem ListViewItemFromMod(Mod mod, bool active, bool selected)
@@ -886,10 +904,8 @@ public partial class MainForm : Form
 
             Enabled = true;
 
-            buttonRestoreBackupDev.Enabled = CanApplyMods;
-            buttonRunGameDev.Enabled = CanApplyMods;
-            buttonRunGame.Enabled = CanApplyMods;
-            buttonSaveIso.Enabled = CanSaveIso;
+            UpdateActionButtons();
+            ShowToolTip();
         }
     }
 
@@ -1319,9 +1335,8 @@ public partial class MainForm : Form
         var settingsForm = new SettingsForm();
         settingsForm.ShowDialog(this);
 
-        buttonRunGame.Enabled = CanApplyMods;
-        buttonRunGameDev.Enabled = CanApplyMods;
-        buttonRestoreBackupDev.Enabled = CanApplyMods;
+        UpdateActionButtons();
+        ShowToolTip();
     }
 
     private void comboBoxGame_Leave(object sender, EventArgs e)

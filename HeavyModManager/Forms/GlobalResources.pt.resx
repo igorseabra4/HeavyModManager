@@ -170,6 +170,11 @@ Ela geralmente está localizada em "AppData" (para instalações mais recentes) 
   <data name="errorCreatingModZip" xml:space="preserve">
     <value>Ocorreu um erro ao criar o arquivo ZIP do seu mod:</value>
   </data>
+  <data name="emulatorPathNotSetTooltip" xml:space="preserve">
+    <value>O caminho do executável de {0} não está definido.
+
+Abra Configurações &gt; Configurações do Emulador e selecione o executável de {0}.</value>
+  </data>
   <data name="isoOrMainDol" xml:space="preserve">
     <value>ISO ou main.dol</value>
   </data>

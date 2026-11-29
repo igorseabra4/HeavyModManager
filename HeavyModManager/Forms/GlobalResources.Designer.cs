@@ -298,6 +298,17 @@ namespace HeavyModManager.Forms {
                 return ResourceManager.GetString("errorCreatingModZip", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} executable path not set.
+        ///
+        ///Please open Settings &gt; Emulator Settings and select the {0} executable.. 
+        /// </summary>
+        internal static string emulatorPathNotSetTooltip {
+            get {
+                return ResourceManager.GetString("emulatorPathNotSetTooltip", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Game backup not found.
