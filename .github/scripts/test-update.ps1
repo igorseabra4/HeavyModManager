@@ -23,6 +23,31 @@ try {
     Expand-Archive -LiteralPath $zip -DestinationPath $reference
     Copy-Item -LiteralPath $reference -Destination $app -Recurse
 
+    $runtimeSource = Join-Path $repo 'HeavyModManager\bin\Release\net10.0-windows\runtimes'
+    $runtimePackage = Join-Path $reference 'runtimes'
+    if (Test-Path -LiteralPath $runtimePackage) {
+        foreach ($directory in Get-ChildItem -LiteralPath $runtimePackage -Directory) {
+            if ($directory.Name -ne 'any' -and $directory.Name -notmatch '^win(\d+(\.\d+)*)?(-|$)') {
+                throw "Non-Windows runtime included in package: $($directory.Name)"
+            }
+        }
+    }
+    if (Test-Path -LiteralPath $runtimeSource) {
+        foreach ($file in Get-ChildItem -LiteralPath $runtimeSource -File -Recurse) {
+            $relative = $file.FullName.Substring($runtimeSource.Length).TrimStart('\')
+            $parts = $relative -split '\\', 2
+            if ($file.Extension -ieq '.pdb' -or
+                ($parts.Count -gt 1 -and $parts[0] -ne 'any' -and $parts[0] -notmatch '^win(\d+(\.\d+)*)?(-|$)')) {
+                continue
+            }
+            $packaged = Join-Path $runtimePackage $relative
+            if (-not (Test-Path -LiteralPath $packaged -PathType Leaf) -or
+                (Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $packaged).Hash) {
+                throw "Runtime asset missing or changed in package: $relative"
+            }
+        }
+    }
+
     $packageVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $reference 'HeavyModManager.exe')).ProductVersion
     if ($packageVersion -ne $Version) { throw "Expected package version $Version, found $packageVersion." }
     $tag = 'v' + ($Version -replace '-.*$', '')

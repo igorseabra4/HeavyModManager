@@ -24,7 +24,15 @@ try {
 	}
 
 	Get-ChildItem -LiteralPath $output -Directory | ForEach-Object {
-		if ($_.Name -in @('Resources', 'runtimes') -or
+		if ($_.Name -eq 'runtimes') {
+			$runtimeStage = Join-Path $stage 'runtimes'
+			New-Item -ItemType Directory -Path $runtimeStage | Out-Null
+			Get-ChildItem -LiteralPath $_.FullName -File | Copy-Item -Destination $runtimeStage
+			Get-ChildItem -LiteralPath $_.FullName -Directory |
+				Where-Object { $_.Name -eq 'any' -or $_.Name -match '^win(\d+(\.\d+)*)?(-|$)' } |
+				Copy-Item -Destination $runtimeStage -Recurse
+		}
+		elseif ($_.Name -eq 'Resources' -or
 			(Test-Path -LiteralPath (Join-Path $_.FullName 'HeavyModManager.resources.dll') -PathType Leaf)) {
 			Copy-Item -LiteralPath $_.FullName -Destination $stage -Recurse
 		}
