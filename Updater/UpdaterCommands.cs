@@ -100,7 +100,7 @@ internal static class UpdaterCommands
         {
             < 0 => $"The latest release ({release.TagName}) is older than your installed version (v{currentVersion}).",
             0 => $"The latest release ({release.TagName}) has the same version as your installed version (v{currentVersion}).",
-            _ => $"There is an update available: Heavy Mod Manager ({release.Name})."
+            _ => $"There is an update available: {release.Name}."
         };
         string message = $"{introduction}\n\n{body}\n\nDo you wish to download and install it?";
         string title = comparison > 0 ? "Update Available" : "Latest Release";

@@ -270,7 +270,7 @@ public partial class MainForm : Form
 
     private bool updateCheckInProgress;
 
-    private async void TryUpdate(bool showMessageIfNotAvailable = false)
+    private async void TryUpdate(bool manual = false)
     {
         if (updateCheckInProgress)
             return;
@@ -278,7 +278,7 @@ public partial class MainForm : Form
         updateCheckInProgress = true;
         try
         {
-            UpdateResult result = await AutomaticUpdater.Update(throttle: !showMessageIfNotAvailable);
+            UpdateResult result = await AutomaticUpdater.Update(throttle: !manual);
             if (result is UpdateResult.Updated or UpdateResult.NoUpdateAvailable or UpdateResult.UserDeclined)
                 SaveSettings();
 
@@ -288,7 +288,7 @@ public partial class MainForm : Form
                     AutomaticUpdater.CloseForUpdate(this);
                     break;
                 case UpdateResult.NoUpdateAvailable:
-                    if (showMessageIfNotAvailable)
+                    if (manual)
                         MessageBox.Show(GlobalResources.noUpdateAvailable, GlobalResources.noUpdateAvailable, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     break;
             }
