@@ -1,9 +1,9 @@
-﻿using GCNTools;
+﻿using DiscUtils.Iso9660;
+using GCNTools;
 using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using HeavyModManager.Forms;
 using HeavyModManager.Forms.Other;
-using SevenZipLib;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
@@ -524,7 +524,18 @@ public static class ModManager
                 }
                 break;
             case GamePlatform.PlayStation2:
-                SevenZip.ExtractToDir(isoPath, GameBackupPath);
+                try
+                {
+                    ExtractIso(isoPath, GameBackupPath);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Unable to create backup from ISO: " + ex.Message, "Backup failed",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    if (Directory.Exists(GameBackupPath))
+                        Directory.Delete(GameBackupPath, true);
+                    return Result.Error;
+                }
                 break;
             case GamePlatform.Xbox:
                 {
@@ -561,6 +572,30 @@ public static class ModManager
         }
 
         return Result.Success;
+    }
+
+    private static void ExtractIso(string isoPath, string destination)
+    {
+        using var stream = File.OpenRead(isoPath);
+        using var iso = new CDReader(stream, joliet: true, hideVersions: true);
+        ExtractIsoDirectory(iso, "", destination);
+    }
+
+    private static void ExtractIsoDirectory(CDReader iso, string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+
+        foreach (var file in iso.GetFiles(source))
+        {
+            var target = Path.Combine(destination, Path.GetFileName(file));
+            using (var input = iso.OpenFile(file, FileMode.Open, FileAccess.Read))
+            using (var output = File.Create(target))
+                input.CopyTo(output);
+            File.SetLastWriteTimeUtc(target, iso.GetLastWriteTimeUtc(file));
+        }
+
+        foreach (var dir in iso.GetDirectories(source))
+            ExtractIsoDirectory(iso, dir, Path.Combine(destination, Path.GetFileName(dir)));
     }
 
     public static Result RestoreBackupFromFolder(string rootPath)
@@ -1138,103 +1173,6 @@ public static class ModManager
         }
         return $"{len:0.##} {sizes[order]}";
     }
-
-    private static void ForceDeleteDirectory(string path)
-    {
-        var dirInfo = new DirectoryInfo(path);
-        ClearAttributesRecursive(dirInfo);
-        Directory.Delete(path, true);
-    }
-
-    private static void ClearAttributesRecursive(DirectoryInfo dir)
-    {
-        dir.Attributes = FileAttributes.Normal;
-
-        foreach (var subDir in dir.GetDirectories())
-            ClearAttributesRecursive(subDir);
-
-        foreach (var file in dir.GetFiles())
-            file.Attributes = FileAttributes.Normal;
-    }
-
-    //public static async Task DownloadAndExtractMkisofs()
-    //{
-    //    string baseDir = Path.Combine(Application.StartupPath, "External", "mkisofs");
-    //    Directory.CreateDirectory(baseDir);
-
-    //    string rarPath = Path.Combine(baseDir, "cdrtools.rar");
-
-    //    string url = "https://sourceforge.net/projects/cdrtfe/files/tools/binaries/cdrtools/cdrtools-3.02a10-bin-win32-patched.rar/download";
-
-    //    // 1. Download with manual redirect handling (like curl -L)
-    //    while (true)
-    //    {
-    //        var request = (HttpWebRequest)WebRequest.Create(url);
-    //        request.Method = "GET";
-    //        request.AllowAutoRedirect = false; // IMPORTANT
-    //        request.Accept = "*/*";
-    //        request.KeepAlive = true;
-
-    //        using var response = (HttpWebResponse)await request.GetResponseAsync();
-
-    //        // Handle redirect manually
-    //        if ((int)response.StatusCode >= 300 && (int)response.StatusCode < 400)
-    //        {
-    //            string? location = response.Headers["Location"];
-    //            if (string.IsNullOrEmpty(location))
-    //                throw new Exception("Redirect with no location");
-
-    //            // Handle relative redirects
-    //            if (!location.StartsWith("http"))
-    //            {
-    //                var baseUri = new Uri(url);
-    //                location = new Uri(baseUri, location).ToString();
-    //            }
-
-    //            url = location;
-    //            continue;
-    //        }
-
-    //        // Final response → save file
-    //        using (var responseStream = response.GetResponseStream())
-    //        using (var fileStream = new FileStream(rarPath, FileMode.Create, FileAccess.Write, FileShare.None))
-    //        {
-    //            await responseStream.CopyToAsync(fileStream);
-    //        }
-
-    //        break;
-    //    }
-
-    //    // 2. Extract
-    //    SevenZipLib.SevenZip.ExtractToDir(rarPath, Path.GetDirectoryName(MkisofsPath));
-
-    //    if (File.Exists(MkisofsPath))
-    //    {
-    //        // Delete other files except mkisofs.exe
-    //        foreach (var file in Directory.GetFiles(Path.GetDirectoryName(MkisofsPath)))
-    //        {
-    //            if (!file.EndsWith("mkisofs.exe", StringComparison.OrdinalIgnoreCase))
-    //            {
-    //                File.Delete(file);
-    //            }
-    //        }
-    //        // Delete folders
-    //        foreach (var dir in Directory.GetDirectories(Path.GetDirectoryName(MkisofsPath)))
-    //        {
-    //            ForceDeleteDirectory(dir);
-    //        }
-    //    }
-
-    //    // Download cygwin1.dll
-    //    var cygwinDllUrl = "https://raw.githubusercontent.com/FormLink/cygwin-files/master/cygwin1.dll";
-    //    // Download and put in same folder as mkisofs
-
-    //    string outputPath = Path.Combine(Path.GetDirectoryName(MkisofsPath), "cygwin1.dll");
-
-    //    using HttpClient client = new HttpClient();
-    //    byte[] fileBytes = await client.GetByteArrayAsync(cygwinDllUrl);
-    //    await File.WriteAllBytesAsync(outputPath, fileBytes);
-    //}
 
     public static async Task DownloadLatestXdvdfsAsync()
     {

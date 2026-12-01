@@ -58,7 +58,7 @@
 
   <ItemGroup>
     <PackageReference Include="GCNTools" Version="1.0.2" />
-    <PackageReference Include="SevenZipLib" Version="1.4.0" />
+    <PackageReference Include="LTRData.DiscUtils.Iso9660" Version="1.0.91" />
   </ItemGroup>
 
 </Project>
