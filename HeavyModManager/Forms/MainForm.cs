@@ -887,7 +887,7 @@ public partial class MainForm : Form
                     done = true;
                     TaskbarFlasher.Flash(this.Handle);
                     MessageBox.Show(
-                        $"Game backup for {ModManager.GameToStringFull(ModManager.CurrentGame)} ({ModManager.PlatformToStringFull(ModManager.CurrentPlatform)}) succesfully created. You can apply mods now.",
+                        $"Game backup for {ModManager.GameToStringFull(ModManager.CurrentGame)} ({ModManager.PlatformToStringFull(ModManager.CurrentPlatform)}) successfully created. You can apply mods now.",
                         "Backup successful",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information
