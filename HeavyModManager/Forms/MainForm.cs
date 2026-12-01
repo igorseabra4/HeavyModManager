@@ -967,9 +967,6 @@ public partial class MainForm : Form
         if (result == ModManager.Result.MissingXdvdfs)
             return await PromptToDownloadXdvdfs();
 
-        if (result == ModManager.Result.MissingImgBurn)
-            PromptToDownloadImgBurn();
-
         return result == ModManager.Result.Success;
     }
 
@@ -1394,32 +1391,6 @@ public partial class MainForm : Form
         }
 
         return false;
-    }
-
-    private void PromptToDownloadImgBurn()
-    {
-        var result = MessageBox.Show(
-            "ImgBurn is required to create PlayStation 2 ISOs. Please download and install it, and locate ImgBurn.exe under Settings.\n\nOpen the download page now?",
-            "Download ImgBurn",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Information);
-
-        if (result == DialogResult.Yes)
-        {
-            string url = "https://www.softpedia.com/get/CD-DVD-Tools/Data-CD-DVD-Burning/ImgBurn.shtml";
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = url,
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Failed to open browser:\n{ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
     }
 
     private void buttonBrowseMods_Click(object sender, EventArgs e)

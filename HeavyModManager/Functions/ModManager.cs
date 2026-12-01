@@ -1,5 +1,4 @@
-﻿using DiscUtils.Iso9660;
-using GCNTools;
+﻿using GCNTools;
 using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using HeavyModManager.Forms;
@@ -276,7 +275,6 @@ public static class ModManager
     public static string DolphinFolderPath { get; set; }
     public static string XemuPath { get; set; }
     public static string PCSX2Path { get; set; }
-    public static string ImgBurnPath { get; set; }
     public static string DolphinCommandLineArgs { get; set; }
     public static string XemuCommandLineArgs { get; set; }
     public static string PCSX2CommandLineArgs { get; set; }
@@ -321,7 +319,6 @@ public static class ModManager
         settings.DolphinFolderPath = DolphinFolderPath;
         settings.XemuPath = XemuPath;
         settings.PCSX2Path = PCSX2Path;
-        settings.ImgBurnPath = ImgBurnPath;
 
         settings.DolphinCommandLineArgs = DolphinCommandLineArgs;
         settings.XemuCommandLineArgs = XemuCommandLineArgs;
@@ -362,7 +359,6 @@ public static class ModManager
         DolphinPath = (string.IsNullOrWhiteSpace(settings.DolphinPath) && File.Exists(defaultDolphinPath)) ? defaultDolphinPath : settings.DolphinPath;
         XemuPath = settings.XemuPath;
         PCSX2Path = settings.PCSX2Path;
-        ImgBurnPath = settings.ImgBurnPath;
 
         DolphinCommandLineArgs = settings.DolphinCommandLineArgs;
         XemuCommandLineArgs = settings.XemuCommandLineArgs;
@@ -526,7 +522,7 @@ public static class ModManager
             case GamePlatform.PlayStation2:
                 try
                 {
-                    ExtractIso(isoPath, GameBackupPath);
+                    IsoImage.Extract(isoPath, GameBackupPath);
                 }
                 catch (Exception ex)
                 {
@@ -572,30 +568,6 @@ public static class ModManager
         }
 
         return Result.Success;
-    }
-
-    private static void ExtractIso(string isoPath, string destination)
-    {
-        using var stream = File.OpenRead(isoPath);
-        using var iso = new CDReader(stream, joliet: true, hideVersions: true);
-        ExtractIsoDirectory(iso, "", destination);
-    }
-
-    private static void ExtractIsoDirectory(CDReader iso, string source, string destination)
-    {
-        Directory.CreateDirectory(destination);
-
-        foreach (var file in iso.GetFiles(source))
-        {
-            var target = Path.Combine(destination, Path.GetFileName(file));
-            using (var input = iso.OpenFile(file, FileMode.Open, FileAccess.Read))
-            using (var output = File.Create(target))
-                input.CopyTo(output);
-            File.SetLastWriteTimeUtc(target, iso.GetLastWriteTimeUtc(file));
-        }
-
-        foreach (var dir in iso.GetDirectories(source))
-            ExtractIsoDirectory(iso, dir, Path.Combine(destination, Path.GetFileName(dir)));
     }
 
     public static Result RestoreBackupFromFolder(string rootPath)
@@ -984,9 +956,6 @@ public static class ModManager
         if (result == Result.MissingXdvdfs)
             return Result.MissingXdvdfs;
 
-        if (result == Result.MissingImgBurn)
-            return Result.MissingImgBurn;
-
         return Result.Success;
     }
 
@@ -1009,7 +978,6 @@ public static class ModManager
     {
         Success,
         MissingXdvdfs,
-        MissingImgBurn,
         EmulatorNotFound,
         Error,
         MissingGameFile
@@ -1023,67 +991,16 @@ public static class ModManager
                 DiscImage.CreateFile(GameGamePath, path);
                 break;
             case GamePlatform.PlayStation2:
-            {
-                if (ImgBurnPath == "" || !File.Exists(ImgBurnPath))
-                    return Result.MissingImgBurn;
                 try
                 {
-                    var psiPs2 = new ProcessStartInfo
-                    {
-                        FileName = ImgBurnPath,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true
-                    };
-
-                    string label = "HEAVYIRON_" + ModManager.GameToString(CurrentGame).ToUpper() + "_HMM";
-
-                    psiPs2.ArgumentList.Add("/MODE");
-                    psiPs2.ArgumentList.Add("BUILD");
-                    psiPs2.ArgumentList.Add("/BUILDOUTPUTMODE");
-                    psiPs2.ArgumentList.Add("IMAGEFILE");
-                    psiPs2.ArgumentList.Add("/SRC");
-                    psiPs2.ArgumentList.Add(GameGamePath);
-                    psiPs2.ArgumentList.Add("/DEST");
-                    psiPs2.ArgumentList.Add(path);
-                    psiPs2.ArgumentList.Add("/FILESYSTEM");
-                    psiPs2.ArgumentList.Add("ISO9660 + UDF");
-                    psiPs2.ArgumentList.Add("/VOLUMELABEL");
-                    psiPs2.ArgumentList.Add(label);
-                    psiPs2.ArgumentList.Add("/ROOTFOLDER");
-                    psiPs2.ArgumentList.Add("YES");
-                    psiPs2.ArgumentList.Add("/RECURSESUBDIRECTORIES");
-                    psiPs2.ArgumentList.Add("YES");
-                    psiPs2.ArgumentList.Add("/NOIMAGEDETAILS");
-                    psiPs2.ArgumentList.Add("/START");
-                    psiPs2.ArgumentList.Add("/CLOSE");
-
-                    using var processPs2 = Process.Start(psiPs2)!;
-
-                    Task<string> outputTask = processPs2.StandardOutput.ReadToEndAsync();
-                    Task<string> errorTask = processPs2.StandardError.ReadToEndAsync();
-
-                    await processPs2.WaitForExitAsync();
-
-                    string outputPs2 = await outputTask;
-                    string errorPs2 = await errorTask;
-
-                    if (processPs2.ExitCode != 0)
-                        throw new Exception($"Error creating PS2 ISO (exit code {processPs2.ExitCode}): {errorPs2}");
+                    string label = "HEAVYIRON_" + GameToString(CurrentGame).ToUpper() + "_HMM";
+                    await Task.Run(() => IsoImage.Build(GameGamePath, path, label));
                 }
                 catch
                 {
                     return Result.Error;
                 }
-                finally
-                {
-                    string mdsPath = Path.ChangeExtension(path, ".mds");
-                    if (File.Exists(mdsPath))
-                        File.Delete(mdsPath);
-                }
                 break;
-            }
             case GamePlatform.Xbox:
             {
                 if (!XdvdfsIsDownloaded)
