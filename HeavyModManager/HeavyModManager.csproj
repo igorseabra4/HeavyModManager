@@ -61,4 +61,11 @@
     <PackageReference Include="LTRData.DiscUtils.Iso9660" Version="1.0.91" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\LICENSE">
+      <Link>LICENSE</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+  </ItemGroup>
 </Project>
