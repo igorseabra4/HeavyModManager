@@ -33,6 +33,7 @@ public partial class MainForm : Form
         IconManager.SetIcon(this);
 
         CheckForLegacyMods();
+        ModManager.ReloadMods();
 
         toolTip = new ToolTip();
         aboutBox = new AboutBox();
@@ -116,7 +117,8 @@ public partial class MainForm : Form
             if (IsValidFile(file))
                 ZipManager.InstallMod(file);
 
-        ModManager.RefreshModList();
+        ModManager.ReloadMods();
+        ModManager.Invalidate();
         PopulateModList();
     }
 
@@ -182,6 +184,36 @@ public partial class MainForm : Form
             MessageBoxIcon.Information
         );
     }
+
+    private void ReportUnreadableMods()
+    {
+        var unreadable = ModManager.Catalog?.Unreadable;
+        if (unreadable is not { Count: > 0 })
+            return;
+
+        var openModsFolder = new TaskDialogButton(GlobalResources.openModsFolder);
+        var ok = TaskDialogButton.OK;
+        var page = new TaskDialogPage
+        {
+            Caption = GlobalResources.unreadableModsTitle,
+            Text = $"{GlobalResources.unreadableModsMessage}\n\n{string.Join("\n", unreadable.Select(mod => $"• {DescribeUnreadableMod(mod)}"))}",
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { openModsFolder, ok },
+            DefaultButton = ok,
+        };
+
+        if (TaskDialog.ShowDialog(this, page) == openModsFolder)
+            Process.Start("explorer.exe", [ModManager.ModsFolderPath]);
+    }
+
+    private static string DescribeUnreadableMod(UnreadableMod mod) => mod.Reason switch
+    {
+        UnreadableModReason.NoMod => string.Format(GlobalResources.unreadableModNoMod, mod.FolderName),
+        UnreadableModReason.ModIdMismatch => string.Format(GlobalResources.unreadableModIdMismatch, mod.FolderName, mod.Detail),
+        UnreadableModReason.AmbiguousModJson => string.Format(GlobalResources.unreadableModAmbiguousModJson, mod.FolderName),
+        UnreadableModReason.ReadFailed => string.Format(GlobalResources.unreadableModReadFailed, mod.FolderName, mod.Detail),
+        _ => mod.FolderName,
+    };
 
     private void InitializeManageMenus()
     {
@@ -301,6 +333,8 @@ public partial class MainForm : Form
 
     private void MainForm_Shown(object sender, EventArgs e)
     {
+        ReportUnreadableMods();
+
         if (ModManager.CheckForUpdatesOnStartup)
             TryUpdate();
 
@@ -313,6 +347,7 @@ public partial class MainForm : Form
     private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
     {
         SaveSettings();
+        ModManager.SaveGameSettings();
     }
 
     private void SaveSettings()
@@ -482,7 +517,7 @@ public partial class MainForm : Form
     private void createModToolStripMenuItem_Click(object sender, EventArgs e)
     {
         new CreateMod().ShowDialog();
-        ModManager.RefreshModList();
+        ModManager.ReloadMods();
         PopulateModList();
     }
 
@@ -492,7 +527,9 @@ public partial class MainForm : Form
         if (mod != null)
         {
             new CreateMod(mod).ShowDialog();
-            ModManager.RefreshModList();
+            ModManager.ReloadMods();
+            if (ModManager.CurrentGameSettings?.ActiveMods.Contains(mod.ModId) is true)
+                ModManager.Invalidate();
             PopulateModList(mod.ModId);
         }
     }
@@ -520,7 +557,7 @@ public partial class MainForm : Form
             if (dr == DialogResult.Yes)
             {
                 ModManager.DeleteMod(mod.ModId);
-                ModManager.RefreshModList();
+                ModManager.ReloadMods();
                 PopulateModList();
             }
         }
@@ -571,10 +608,7 @@ public partial class MainForm : Form
         {
             var modJsonPath = ModManager.GetModJsonPath(modId);
             if (!File.Exists(modJsonPath))
-            {
-                ModManager.CurrentGameSettings.RemoveMod(modId);
                 continue;
-            }
             var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
             bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
             if (mod.IsCompatibleWith(activePlatform))
@@ -734,7 +768,8 @@ public partial class MainForm : Form
         if (visualIndex > 0)
         {
             var displayedIndices = GetDisplayedModIndices();
-            ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex - 1] - displayedIndices[visualIndex]);
+            if (ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex - 1] - displayedIndices[visualIndex]))
+                ModManager.SaveGameSettings();
         }
         PopulateModList(mod.ModId);
     }
@@ -747,8 +782,9 @@ public partial class MainForm : Form
 
         int visualIndex = listViewMods.SelectedIndices[0];
         var displayedIndices = GetDisplayedModIndices();
-        if (visualIndex < displayedIndices.Count - 1)
-            ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex + 1] - displayedIndices[visualIndex]);
+        if (visualIndex < displayedIndices.Count - 1 &&
+            ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex + 1] - displayedIndices[visualIndex]))
+            ModManager.SaveGameSettings();
         PopulateModList(mod.ModId);
     }
 
@@ -940,7 +976,9 @@ public partial class MainForm : Form
 
     private void buttonRefreshModList_Click(object sender, EventArgs e)
     {
-        ModManager.RefreshModList();
+        ModManager.ReloadMods();
+        ModManager.Invalidate();
+        ReportUnreadableMods();
         PopulateModList();
     }
 

@@ -417,48 +417,38 @@ public static class ModManager
         CurrentGameSettings = File.Exists(GameSettingsPath) ?
             JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(GameSettingsPath)) :
             new GameSettings();
+        SyncGameSettings();
     }
 
-    public static void RefreshModList()
+    /// <summary>
+    /// Every mod in the mods folder, as read by the last <see cref="ReloadMods"/>; <see langword="null"/> until it first runs.
+    /// </summary>
+    public static ModCatalog? Catalog { get; private set; }
+
+    /// <summary>
+    /// The current game and platform's mods, in load order.
+    /// </summary>
+    public static IEnumerable<Mod> LoadOrder =>
+        CurrentGameSettings?.Mods.Select(modId => Catalog?.Find(modId)).OfType<Mod>() ?? [];
+
+    /// <summary>
+    /// Reads every mod from the mods folder into <see cref="Catalog"/>, then brings the current game settings in line with it.
+    /// </summary>
+    public static void ReloadMods()
     {
-        if (!Directory.Exists(ModsFolderPath))
-            Directory.CreateDirectory(ModsFolderPath);
+        Directory.CreateDirectory(ModsFolderPath);
+        Catalog = ModCatalog.Load(ModsFolderPath);
+        SyncGameSettings();
+    }
 
-        foreach (var modFolder in Directory.GetDirectories(ModsFolderPath))
-        {
-            try
-            {
-                var modJsonPath = Path.Combine(modFolder, "mod.json");
-                if (File.Exists(modJsonPath))
-                {
-                    var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-                    if (mod.Game == CurrentGame)
-                    {
-                        CurrentGameSettings.AddMod(mod);
-                    }
-                }
-            }
-            catch
-            {
-            }
-        }
+    private static void SyncGameSettings()
+    {
+        // Syncing against a catalog that hasn't loaded yet would remove every mod from the load order.
+        if (Catalog is null || CurrentGameSettings is null || CurrentGame is Game.Null || CurrentPlatform is GamePlatform.Unknown)
+            return;
 
-        foreach (var modId in CurrentGameSettings.Mods.ToList())
-        {
-            try
-            {
-                var modJsonPath = GetModJsonPath(modId);
-                if (!File.Exists(modJsonPath))
-                {
-                    CurrentGameSettings.RemoveMod(modId);
-                }
-            }
-            catch
-            {
-            }
-        }
-
-        Invalidate();
+        if (CurrentGameSettings.Sync(Catalog.CompatibleWith(CurrentGame, CurrentPlatform).Select(mod => mod.ModId)))
+            SaveGameSettings();
     }
 
     public static void InstallMod()
@@ -474,7 +464,8 @@ public static class ModManager
         {
             foreach (var fileName in openFile.FileNames)
                 ZipManager.InstallMod(fileName);
-            RefreshModList();
+            ReloadMods();
+            Invalidate();
         }
     }
 

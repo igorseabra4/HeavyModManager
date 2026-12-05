@@ -558,6 +558,15 @@ namespace HeavyModManager.Forms {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to &amp;Open Mods Folder.
+        /// </summary>
+        internal static string openModsFolder {
+            get {
+                return ResourceManager.GetString("openModsFolder", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Heavy Mod Manager.
         /// </summary>
         internal static string programName {
@@ -727,6 +736,60 @@ namespace HeavyModManager.Forms {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: several files are named mod.json in different cases. Rename one to exactly mod.json..
+        /// </summary>
+        internal static string unreadableModAmbiguousModJson {
+            get {
+                return ResourceManager.GetString("unreadableModAmbiguousModJson", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: the mod ID &quot;{1}&quot; doesn&apos;t match the folder name..
+        /// </summary>
+        internal static string unreadableModIdMismatch {
+            get {
+                return ResourceManager.GetString("unreadableModIdMismatch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: mod.json doesn&apos;t contain a mod..
+        /// </summary>
+        internal static string unreadableModNoMod {
+            get {
+                return ResourceManager.GetString("unreadableModNoMod", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: mod.json couldn&apos;t be read. {1}.
+        /// </summary>
+        internal static string unreadableModReadFailed {
+            get {
+                return ResourceManager.GetString("unreadableModReadFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to These mods were skipped. Fix or remove them, then click &quot;Refresh Mods&quot;..
+        /// </summary>
+        internal static string unreadableModsMessage {
+            get {
+                return ResourceManager.GetString("unreadableModsMessage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Some mods couldn&apos;t be loaded.
+        /// </summary>
+        internal static string unreadableModsTitle {
+            get {
+                return ResourceManager.GetString("unreadableModsTitle", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Unsupported file type..
         /// </summary>

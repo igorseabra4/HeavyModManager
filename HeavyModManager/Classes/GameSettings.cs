@@ -32,32 +32,6 @@ public class GameSettings
     public bool Invalidated { get; set; } = true;
 
     /// <summary>
-    /// Adds a mod to the game.
-    /// </summary>
-    /// <param name="mod">The mod to add</param>
-    public void AddMod(Mod mod)
-    {
-        if (!mods.Contains(mod.ModId))
-        {
-            mods.Add(mod.ModId);
-            Invalidated = true;
-        }
-    }
-
-    /// <summary>
-    /// Removes a mod from the game.
-    /// </summary>
-    /// <param name="modId">The ID of the mod to remove</param>
-    public void RemoveMod(string modId)
-    {
-        if (mods.Remove(modId))
-        {
-            activeMods.Remove(modId);
-            Invalidated = true;
-        }
-    }
-
-    /// <summary>
     /// Activates a mod for the game.
     /// </summary>
     /// <param name="modId">The ID of the mod to activate</param>
