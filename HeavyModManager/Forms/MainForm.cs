@@ -6,7 +6,6 @@ using HeavyModManager.Functions;
 using HeavyModManager.Properties;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json;
 
 namespace HeavyModManager;
 
@@ -602,21 +601,12 @@ public partial class MainForm : Form
         zipModToolStripMenuItemContext.Enabled = false;
         openModFolderToolStripMenuItemContext.Enabled = false;
 
-        var activePlatform = ModManager.CurrentPlatform;
-
-        foreach (var modId in ModManager.CurrentGameSettings.Mods.ToList())
+        foreach (var mod in ModManager.LoadOrder)
         {
-            var modJsonPath = ModManager.GetModJsonPath(modId);
-            if (!File.Exists(modJsonPath))
-                continue;
-            var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
             bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
-            if (mod.IsCompatibleWith(activePlatform))
-            {
-                if (active)
-                    programaticCheckChanges++;
-                listViewMods.Items.Add(ListViewItemFromMod(mod, active, selectedModId == mod.ModId));
-            }
+            if (active)
+                programaticCheckChanges++;
+            listViewMods.Items.Add(ListViewItemFromMod(mod, active, selectedModId == mod.ModId));
         }
 
         UpdateStatusLabel();
@@ -668,16 +658,6 @@ public partial class MainForm : Form
             ModManager.CurrentGameSettings.ActivateMod(mod.ModId);
         else
             ModManager.CurrentGameSettings.DeactivateMod(mod.ModId);
-
-        // Deactive mods that don't have the active platform
-        var platform = ModManager.CurrentPlatform;
-
-        foreach (var item in ModManager.CurrentGameSettings.ActiveMods.ToList())
-        {
-            var m = JsonSerializer.Deserialize<Mod>(File.ReadAllText(ModManager.GetModJsonPath(item)));
-            if (!m.IsCompatibleWith(platform))
-                ModManager.CurrentGameSettings.DeactivateMod(m.ModId);
-        }
 
         ModManager.SaveGameSettings();
         UpdateStatusLabel();
@@ -758,53 +738,21 @@ public partial class MainForm : Form
             deleteModToolStripMenuItem_Click(sender, e);
     }
 
-    private void buttonMoveUp_Click(object sender, EventArgs e)
+    private void buttonMoveUp_Click(object sender, EventArgs e) => MoveSelectedMod(-1);
+
+    private void buttonMoveDown_Click(object sender, EventArgs e) => MoveSelectedMod(1);
+
+    private void MoveSelectedMod(int offset)
     {
         var mod = GetSelectedMod();
         if (mod == null)
             return;
 
-        int visualIndex = listViewMods.SelectedIndices[0];
-        if (visualIndex > 0)
+        if (ModManager.CurrentGameSettings.Move(mod.ModId, offset))
         {
-            var displayedIndices = GetDisplayedModIndices();
-            if (ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex - 1] - displayedIndices[visualIndex]))
-                ModManager.SaveGameSettings();
-        }
-        PopulateModList(mod.ModId);
-    }
-
-    private void buttonMoveDown_Click(object sender, EventArgs e)
-    {
-        var mod = GetSelectedMod();
-        if (mod == null)
-            return;
-
-        int visualIndex = listViewMods.SelectedIndices[0];
-        var displayedIndices = GetDisplayedModIndices();
-        if (visualIndex < displayedIndices.Count - 1 &&
-            ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex + 1] - displayedIndices[visualIndex]))
             ModManager.SaveGameSettings();
-        PopulateModList(mod.ModId);
-    }
-
-    private List<int> GetDisplayedModIndices()
-    {
-        var activePlatform = ModManager.CurrentPlatform;
-        var allMods = ModManager.CurrentGameSettings.Mods;
-        var indices = new List<int>();
-
-        for (int i = 0; i < allMods.Count; i++)
-        {
-            var modJsonPath = ModManager.GetModJsonPath(allMods[i]);
-            if (!File.Exists(modJsonPath))
-                continue;
-            var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-            if (mod.IsCompatibleWith(activePlatform))
-                indices.Add(i);
+            PopulateModList(mod.ModId);
         }
-
-        return indices;
     }
 
     private async void buttonCreateBackup_Click(object sender, EventArgs e)
