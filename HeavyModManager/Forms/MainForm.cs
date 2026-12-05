@@ -547,8 +547,6 @@ public partial class MainForm : Form
     }
 
     private int programaticCheckChanges = 0;
-    private int _sortColumn = -1;
-    private bool _sortAscending = true;
 
     private void PopulateModList(string selectedModId = "")
     {
@@ -736,10 +734,7 @@ public partial class MainForm : Form
         if (visualIndex > 0)
         {
             var displayedIndices = GetDisplayedModIndices();
-            var allMods = ModManager.CurrentGameSettings.Mods;
-            (allMods[displayedIndices[visualIndex]], allMods[displayedIndices[visualIndex - 1]]) =
-                (allMods[displayedIndices[visualIndex - 1]], allMods[displayedIndices[visualIndex]]);
-            ModManager.Invalidate();
+            ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex - 1] - displayedIndices[visualIndex]);
         }
         PopulateModList(mod.ModId);
     }
@@ -753,12 +748,7 @@ public partial class MainForm : Form
         int visualIndex = listViewMods.SelectedIndices[0];
         var displayedIndices = GetDisplayedModIndices();
         if (visualIndex < displayedIndices.Count - 1)
-        {
-            var allMods = ModManager.CurrentGameSettings.Mods;
-            (allMods[displayedIndices[visualIndex]], allMods[displayedIndices[visualIndex + 1]]) =
-                (allMods[displayedIndices[visualIndex + 1]], allMods[displayedIndices[visualIndex]]);
-            ModManager.Invalidate();
-        }
+            ModManager.CurrentGameSettings.Move(mod.ModId, displayedIndices[visualIndex + 1] - displayedIndices[visualIndex]);
         PopulateModList(mod.ModId);
     }
 
@@ -779,64 +769,6 @@ public partial class MainForm : Form
         }
 
         return indices;
-    }
-
-    private void listViewMods_ColumnClick(object sender, ColumnClickEventArgs e)
-    {
-        return;
-
-        if (_sortColumn == e.Column)
-            _sortAscending = !_sortAscending;
-        else
-        {
-            _sortColumn = e.Column;
-            _sortAscending = true;
-        }
-
-        SortModsByColumn(_sortColumn, _sortAscending);
-    }
-
-    private void SortModsByColumn(int column, bool ascending)
-    {
-        var activePlatform = ModManager.CurrentPlatform;
-        var allMods = ModManager.CurrentGameSettings.Mods;
-
-        var platformModIndices = new List<int>();
-        var platformMods = new List<Mod>();
-
-        for (int i = 0; i < allMods.Count; i++)
-        {
-            var modJsonPath = ModManager.GetModJsonPath(allMods[i]);
-            if (!File.Exists(modJsonPath))
-                continue;
-            var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-            if (mod.IsCompatibleWith(activePlatform))
-            {
-                platformModIndices.Add(i);
-                platformMods.Add(mod);
-            }
-        }
-
-        platformMods.Sort((a, b) =>
-        {
-            int cmp = column switch
-            {
-                0 => string.Compare(a.ModName, b.ModName, StringComparison.OrdinalIgnoreCase),
-                1 => string.Compare(a.Author, b.Author, StringComparison.OrdinalIgnoreCase),
-                2 => string.Compare(ModManager.PlatformToStringFull(a.Platform), ModManager.PlatformToStringFull(b.Platform), StringComparison.OrdinalIgnoreCase),
-                3 => string.Compare(a.Version, b.Version, StringComparison.OrdinalIgnoreCase),
-                4 => a.CreatedAt.CompareTo(b.CreatedAt),
-                5 => a.UpdatedAt.CompareTo(b.UpdatedAt),
-                _ => 0
-            };
-            return ascending ? cmp : -cmp;
-        });
-
-        for (int i = 0; i < platformModIndices.Count; i++)
-            allMods[platformModIndices[i]] = platformMods[i].ModId;
-
-        ModManager.Invalidate();
-        PopulateModList();
     }
 
     private async void buttonCreateBackup_Click(object sender, EventArgs e)

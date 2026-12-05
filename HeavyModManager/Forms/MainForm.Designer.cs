@@ -170,7 +170,6 @@ partial class MainForm
         listViewMods.Name = "listViewMods";
         listViewMods.UseCompatibleStateImageBehavior = false;
         listViewMods.View = View.Details;
-        listViewMods.ColumnClick += listViewMods_ColumnClick;
         listViewMods.ColumnWidthChanged += listViewMods_ColumnWidthChanged;
         listViewMods.ItemCheck += listViewMods_ItemCheck;
         listViewMods.SelectedIndexChanged += listViewMods_SelectedIndexChanged;
