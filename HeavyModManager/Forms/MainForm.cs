@@ -579,7 +579,7 @@ public partial class MainForm : Form
             }
             var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
             bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
-            if (mod.Platform == activePlatform || mod.Platform == GamePlatform.Unknown)
+            if (mod.IsCompatibleWith(activePlatform))
             {
                 if (active)
                     programaticCheckChanges++;
@@ -643,7 +643,7 @@ public partial class MainForm : Form
         foreach (var item in ModManager.CurrentGameSettings.ActiveMods.ToList())
         {
             var m = JsonSerializer.Deserialize<Mod>(File.ReadAllText(ModManager.GetModJsonPath(item)));
-            if (m.Platform != platform && m.Platform != GamePlatform.Unknown)
+            if (!m.IsCompatibleWith(platform))
                 ModManager.CurrentGameSettings.DeactivateMod(m.ModId);
         }
 
@@ -774,7 +774,7 @@ public partial class MainForm : Form
             if (!File.Exists(modJsonPath))
                 continue;
             var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-            if (mod.Platform == activePlatform || mod.Platform == GamePlatform.Unknown)
+            if (mod.IsCompatibleWith(activePlatform))
                 indices.Add(i);
         }
 
@@ -810,7 +810,7 @@ public partial class MainForm : Form
             if (!File.Exists(modJsonPath))
                 continue;
             var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-            if (mod.Platform == activePlatform || mod.Platform == GamePlatform.Unknown)
+            if (mod.IsCompatibleWith(activePlatform))
             {
                 platformModIndices.Add(i);
                 platformMods.Add(mod);

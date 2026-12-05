@@ -116,6 +116,16 @@ public class Mod
     }
 
     /// <summary>
+    /// Determines whether the mod can be used with a platform.
+    /// </summary>
+    /// <param name="platform">The platform to check.</param>
+    /// <returns>
+    /// <see langword="true"/> if the mod targets <paramref name="platform"/>, or targets no specific platform
+    /// (<see cref="GamePlatform.Unknown"/>); otherwise, <see langword="false"/>.
+    /// </returns>
+    public bool IsCompatibleWith(GamePlatform platform) => Platform == platform || Platform is GamePlatform.Unknown;
+
+    /// <summary>
     /// Writes the mod to a JSON file.
     /// </summary>
     /// <param name="isEditing"></param>
