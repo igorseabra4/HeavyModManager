@@ -637,46 +637,38 @@ public static class ModManager
         var modsUsingCustomGameId = 0;
         string? gcGameId = null;
 
-        var mods = CurrentGameSettings.Mods;
-        if (specificMod != null)
+        List<Mod> loadOrder = [.. LoadOrder];
+        var specific = loadOrder.Find(mod => mod.ModId == specificMod);
+        IEnumerable<Mod> mods = specific is not null ? [specific] : loadOrder.Where(mod => CurrentGameSettings.ActiveMods.Contains(mod.ModId));
+
+        foreach (var mod in mods) // Loop in this order to maintain priority of latest
         {
-            mods = [.. mods.Where(mod => mod == specificMod)];
-            if (mods.Count == 0)
-                mods = CurrentGameSettings.Mods;
-        }
+            mod.RemoveRemoveFiles();
+            mod.CopyFiles();
+            mod.ApplyIniPatches();
 
-        foreach (var modId in mods) // Loop in this order to maintain priority of latest
-            if (CurrentGameSettings.ActiveMods.Contains(modId) || (specificMod != null && modId == specificMod))
+            if (CurrentPlatform == GamePlatform.GameCube)
             {
-                var modJsonPath = GetModJsonPath(modId);
-                var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
+                if (mod.ApplyIPSPatch(ref executable) | mod.ApplyDolPatches(ref executable))
+                    patchesExecutable = true;
 
-                mod.RemoveRemoveFiles();
-                mod.CopyFiles();
-                mod.ApplyIniPatches();
+                if (!string.IsNullOrEmpty(mod.ArCodes))
+                    AddOrReplaceCodes(ref arCodes, mod.GetArCodes());
 
-                if (CurrentPlatform == GamePlatform.GameCube)
+                if (!string.IsNullOrEmpty(mod.GeckoCodes))
+                    AddOrReplaceCodes(ref geckoCodes, mod.GetGeckoCodes());
+
+                // todo: codes for other platforms
+
+                if (!string.IsNullOrWhiteSpace(mod.GameId))
                 {
-                    if (mod.ApplyIPSPatch(ref executable) | mod.ApplyDolPatches(ref executable))
-                        patchesExecutable = true;
-
-                    if (!string.IsNullOrEmpty(mod.ArCodes))
-                        AddOrReplaceCodes(ref arCodes, mod.GetArCodes());
-
-                    if (!string.IsNullOrEmpty(mod.GeckoCodes))
-                        AddOrReplaceCodes(ref geckoCodes, mod.GetGeckoCodes());
-
-                    // todo: codes for other platforms
-
-                    if (!string.IsNullOrWhiteSpace(mod.GameId))
-                    {
-                        gcGameId = mod.GameId;
-                        modsUsingCustomGameId++;
-                    }
+                    gcGameId = mod.GameId;
+                    modsUsingCustomGameId++;
                 }
-
-                // Todo: executable patching for other platforms
             }
+
+            // Todo: executable patching for other platforms
+        }
 
         if (CurrentPlatform == GamePlatform.GameCube)
         {
