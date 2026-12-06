@@ -1,9 +1,10 @@
 using HeavyModManager.Classes;
+using HeavyModManager.Mods;
 using System;
 using System.Globalization;
 using Xunit;
 
-namespace HeavyModManagerTest;
+namespace HeavyModManagerTest.Mods;
 
 public class ModComparerTests
 {

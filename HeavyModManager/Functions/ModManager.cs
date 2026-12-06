@@ -3,6 +3,7 @@ using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using HeavyModManager.Forms;
 using HeavyModManager.Forms.Other;
+using HeavyModManager.Mods;
 using SevenZipLib;
 using System.Diagnostics;
 using System.Globalization;

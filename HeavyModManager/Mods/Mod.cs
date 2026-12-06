@@ -1,10 +1,11 @@
-﻿using HeavyModManager.Classes.IPS;
+﻿using HeavyModManager.Classes;
+using HeavyModManager.Classes.IPS;
 using HeavyModManager.Enum;
 using HeavyModManager.Functions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace HeavyModManager.Classes;
+namespace HeavyModManager.Mods;
 
 /// <summary>
 /// Represents a mod for a Heavy Iron game.

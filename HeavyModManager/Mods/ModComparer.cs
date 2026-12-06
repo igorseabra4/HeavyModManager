@@ -1,4 +1,6 @@
-namespace HeavyModManager.Classes;
+using HeavyModManager.Classes;
+
+namespace HeavyModManager.Mods;
 
 /// <summary>
 /// Compares mods by one <see cref="ModSortColumn"/>.

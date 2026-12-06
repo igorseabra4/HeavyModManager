@@ -1,4 +1,4 @@
-namespace HeavyModManager.Classes;
+namespace HeavyModManager.Mods;
 
 /// <summary>
 /// A mod property the mod list can be sorted by.

@@ -1,4 +1,4 @@
-namespace HeavyModManager.Classes;
+namespace HeavyModManager.Mods;
 
 /// <summary>
 /// A mod folder whose <c>mod.json</c> could not be loaded into a <see cref="ModCatalog"/>.

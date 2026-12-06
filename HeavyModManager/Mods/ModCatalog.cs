@@ -1,7 +1,8 @@
+using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using System.Text.Json;
 
-namespace HeavyModManager.Classes;
+namespace HeavyModManager.Mods;
 
 /// <summary>
 /// Every mod in the mods folder, read from disk once by <see cref="Load"/>.

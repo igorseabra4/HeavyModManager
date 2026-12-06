@@ -3,6 +3,7 @@ using HeavyModManager.Enum;
 using HeavyModManager.Forms;
 using HeavyModManager.Forms.Other;
 using HeavyModManager.Functions;
+using HeavyModManager.Mods;
 using HeavyModManager.Properties;
 using System.Diagnostics;
 using System.Globalization;

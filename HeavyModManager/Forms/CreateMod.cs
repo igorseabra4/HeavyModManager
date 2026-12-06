@@ -1,6 +1,7 @@
 ﻿using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using HeavyModManager.Functions;
+using HeavyModManager.Mods;
 using HeavyModManager.Properties;
 
 namespace HeavyModManager.Forms;

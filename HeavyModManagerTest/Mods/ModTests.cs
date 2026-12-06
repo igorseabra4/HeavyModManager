@@ -1,7 +1,8 @@
 using HeavyModManager.Classes;
+using HeavyModManager.Mods;
 using Xunit;
 
-namespace HeavyModManagerTest;
+namespace HeavyModManagerTest.Mods;
 
 public class ModTests
 {

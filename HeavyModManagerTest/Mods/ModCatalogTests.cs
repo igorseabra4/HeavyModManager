@@ -1,4 +1,5 @@
 using HeavyModManager.Classes;
+using HeavyModManager.Mods;
 using HeavyModManager.Enum;
 using System;
 using System.IO;
@@ -6,7 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using Xunit;
 
-namespace HeavyModManagerTest;
+namespace HeavyModManagerTest.Mods;
 
 public class ModCatalogTests : IDisposable
 {
