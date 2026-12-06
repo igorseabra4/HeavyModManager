@@ -20,6 +20,18 @@ public partial class MainForm : Form
 
         InitializeComponent();
 
+        sortColumns = new()
+        {
+            [columnName] = ModSortColumn.Name,
+            [columnAuthor] = ModSortColumn.Author,
+            [columnPlatform] = ModSortColumn.Platform,
+            [columnVersion] = ModSortColumn.Version,
+            [columnCreatedDate] = ModSortColumn.CreatedAt,
+            [columnUpdatedDate] = ModSortColumn.UpdatedAt,
+        };
+        columnTexts = listViewMods.Columns.Cast<ColumnHeader>().ToDictionary(column => column, column => column.Text);
+        sortedColumn = columnLoadOrder;
+
         labelStatus.Text = "0 mods selected";
         SetThemeDropdownValues(); // Must come after InitializeComponent
         InitializeManageMenus();
@@ -589,6 +601,7 @@ public partial class MainForm : Form
         pictureBoxMod.Image = Resources.image_placeholder;
 
         labelModInfo.Text = "";
+        listViewMods.ListViewItemSorter = null;
         listViewMods.Items.Clear();
 
         editModToolStripMenuItem.Enabled = false;
@@ -601,20 +614,21 @@ public partial class MainForm : Form
         zipModToolStripMenuItemContext.Enabled = false;
         openModFolderToolStripMenuItemContext.Enabled = false;
 
-        foreach (var mod in ModManager.LoadOrder)
+        foreach (var (index, mod) in ModManager.LoadOrder.Index())
         {
             bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
             if (active)
                 programaticCheckChanges++;
-            listViewMods.Items.Add(ListViewItemFromMod(mod, active, selectedModId == mod.ModId));
+            listViewMods.Items.Add(ListViewItemFromMod(mod, index + 1, active, selectedModId == mod.ModId));
         }
 
+        SortModList();
         UpdateStatusLabel();
         UpdateActionButtons();
         ShowToolTip();
     }
 
-    private static ListViewItem ListViewItemFromMod(Mod mod, bool active, bool selected)
+    private static ListViewItem ListViewItemFromMod(Mod mod, int position, bool active, bool selected)
     {
         ListViewItem item = new(mod.ModName)
         {
@@ -630,9 +644,39 @@ public partial class MainForm : Form
             new(item, mod.Version),
             new(item, mod.CreatedAt.ToShortDateString()),
             new(item, mod.UpdatedAt.ToShortDateString()),
+            new(item, position.ToString(CultureInfo.CurrentCulture)),
         });
 
         return item;
+    }
+
+    private readonly Dictionary<ColumnHeader, ModSortColumn> sortColumns;
+    private readonly Dictionary<ColumnHeader, string> columnTexts;
+    private ColumnHeader sortedColumn;
+    private bool sortAscending = true;
+
+    private void listViewMods_ColumnClick(object sender, ColumnClickEventArgs e)
+    {
+        var column = listViewMods.Columns[e.Column];
+        sortAscending = column == columnLoadOrder || column != sortedColumn || !sortAscending;
+        sortedColumn = column;
+        SortModList();
+    }
+
+    private void SortModList()
+    {
+        var positions = ModManager.LoadOrder.Index().ToDictionary(entry => entry.Item.ModId, entry => entry.Index);
+        var comparer = sortColumns.TryGetValue(sortedColumn, out var column) ? new ModComparer(column, sortAscending) : null;
+
+        listViewMods.ListViewItemSorter = Comparer<ListViewItem>.Create((a, b) =>
+        {
+            Mod x = (Mod)a.Tag!, y = (Mod)b.Tag!;
+            var result = comparer?.Compare(x, y) ?? 0;
+            return result != 0 ? result : positions[x.ModId].CompareTo(positions[y.ModId]);
+        });
+
+        foreach (var (header, text) in columnTexts)
+            header.Text = header == sortedColumn ? $"{text} {(sortAscending ? '▲' : '▼')}" : text;
     }
 
     private Mod? GetSelectedMod()
@@ -748,11 +792,17 @@ public partial class MainForm : Form
         if (mod == null)
             return;
 
+        var wasSorted = sortedColumn != columnLoadOrder;
+        sortedColumn = columnLoadOrder;
+        sortAscending = true;
+
         if (ModManager.CurrentGameSettings.Move(mod.ModId, offset))
         {
             ModManager.SaveGameSettings();
             PopulateModList(mod.ModId);
         }
+        else if (wasSorted)
+            SortModList();
     }
 
     private async void buttonCreateBackup_Click(object sender, EventArgs e)
