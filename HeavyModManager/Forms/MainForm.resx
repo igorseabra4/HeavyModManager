@@ -331,14 +331,14 @@
   <data name="columnUpdatedDate.Width" type="System.Int32, mscorlib">
     <value>90</value>
   </data>
-  <data name="columnLoadOrder.DisplayIndex" type="System.Int32, mscorlib">
+  <data name="columnPriority.DisplayIndex" type="System.Int32, mscorlib">
     <value>0</value>
   </data>
-  <data name="columnLoadOrder.Text" xml:space="preserve">
-    <value>#</value>
+  <data name="columnPriority.Text" xml:space="preserve">
+    <value>Priority</value>
   </data>
-  <data name="columnLoadOrder.Width" type="System.Int32, mscorlib">
-    <value>40</value>
+  <data name="columnPriority.Width" type="System.Int32, mscorlib">
+    <value>70</value>
   </data>
   <data name="listViewMods.Location" type="System.Drawing.Point, System.Drawing">
     <value>6, 22</value>

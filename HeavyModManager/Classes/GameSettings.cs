@@ -14,7 +14,7 @@ public class GameSettings
     private readonly HashSet<string> activeMods = [];
 
     /// <summary>
-    /// The IDs of the game's mods, in load order.
+    /// The IDs of the game's mods, in the order they're applied: each mod overrides the ones before it, so the last has the highest priority.
     /// </summary>
     [JsonIgnore]
     public IReadOnlyList<string> Mods => mods;

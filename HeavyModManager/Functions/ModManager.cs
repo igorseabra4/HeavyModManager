@@ -427,7 +427,7 @@ public static class ModManager
     public static ModCatalog? Catalog { get; private set; }
 
     /// <summary>
-    /// The current game and platform's mods, in load order.
+    /// The current game and platform's mods, in the order they're applied: each mod overrides the ones before it, so the last has the highest priority.
     /// </summary>
     public static IEnumerable<Mod> LoadOrder =>
         CurrentGameSettings?.Mods.Select(modId => Catalog?.Find(modId)).OfType<Mod>() ?? [];

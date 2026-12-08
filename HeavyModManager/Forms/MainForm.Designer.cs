@@ -43,7 +43,7 @@ partial class MainForm
         columnVersion = new ColumnHeader();
         columnCreatedDate = new ColumnHeader();
         columnUpdatedDate = new ColumnHeader();
-        columnLoadOrder = new ColumnHeader();
+        columnPriority = new ColumnHeader();
         buttonRefreshModList = new Button();
         buttonMoveDown = new Button();
         buttonMoveUp = new Button();
@@ -167,7 +167,7 @@ partial class MainForm
         listViewMods.AllowColumnReorder = true;
         resources.ApplyResources(listViewMods, "listViewMods");
         listViewMods.CheckBoxes = true;
-        listViewMods.Columns.AddRange(new ColumnHeader[] { columnName, columnAuthor, columnPlatform, columnVersion, columnCreatedDate, columnUpdatedDate, columnLoadOrder });
+        listViewMods.Columns.AddRange(new ColumnHeader[] { columnName, columnAuthor, columnPlatform, columnVersion, columnCreatedDate, columnUpdatedDate, columnPriority });
         listViewMods.Name = "listViewMods";
         listViewMods.UseCompatibleStateImageBehavior = false;
         listViewMods.View = View.Details;
@@ -208,10 +208,10 @@ partial class MainForm
         columnUpdatedDate.Tag = "updatedAt";
         resources.ApplyResources(columnUpdatedDate, "columnUpdatedDate");
         //
-        // columnLoadOrder
+        // columnPriority
         //
-        columnLoadOrder.Tag = "loadOrder";
-        resources.ApplyResources(columnLoadOrder, "columnLoadOrder");
+        columnPriority.Tag = "priority";
+        resources.ApplyResources(columnPriority, "columnPriority");
         // 
         // buttonRefreshModList
         // 
@@ -577,7 +577,7 @@ partial class MainForm
     private ColumnHeader columnAuthor;
     private ColumnHeader columnCreatedDate;
     private ColumnHeader columnUpdatedDate;
-    private ColumnHeader columnLoadOrder;
+    private ColumnHeader columnPriority;
     private ToolStripMenuItem languageToolStripMenuItem;
     private ToolStripMenuItem englishToolStripMenuItem;
     private ToolStripMenuItem germanToolStripMenuItem;

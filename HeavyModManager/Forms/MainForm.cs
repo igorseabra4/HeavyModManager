@@ -31,7 +31,7 @@ public partial class MainForm : Form
             [columnUpdatedDate] = ModSortColumn.UpdatedAt,
         };
         columnTexts = listViewMods.Columns.Cast<ColumnHeader>().ToDictionary(column => column, column => column.Text);
-        sortedColumn = columnLoadOrder;
+        sortedColumn = columnPriority;
 
         labelStatus.Text = "0 mods selected";
         SetThemeDropdownValues(); // Must come after InitializeComponent
@@ -615,7 +615,7 @@ public partial class MainForm : Form
         zipModToolStripMenuItemContext.Enabled = false;
         openModFolderToolStripMenuItemContext.Enabled = false;
 
-        foreach (var (index, mod) in ModManager.LoadOrder.Index())
+        foreach (var (index, mod) in ModManager.LoadOrder.Reverse().Index())
         {
             bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
             if (active)
@@ -629,7 +629,7 @@ public partial class MainForm : Form
         ShowToolTip();
     }
 
-    private static ListViewItem ListViewItemFromMod(Mod mod, int position, bool active, bool selected)
+    private static ListViewItem ListViewItemFromMod(Mod mod, int priority, bool active, bool selected)
     {
         ListViewItem item = new(mod.ModName)
         {
@@ -645,7 +645,7 @@ public partial class MainForm : Form
             new(item, mod.Version),
             new(item, mod.CreatedAt.ToShortDateString()),
             new(item, mod.UpdatedAt.ToShortDateString()),
-            new(item, position.ToString(CultureInfo.CurrentCulture)),
+            new(item, priority.ToString(CultureInfo.CurrentCulture)),
         });
 
         return item;
@@ -659,21 +659,21 @@ public partial class MainForm : Form
     private void listViewMods_ColumnClick(object sender, ColumnClickEventArgs e)
     {
         var column = listViewMods.Columns[e.Column];
-        sortAscending = column == columnLoadOrder || column != sortedColumn || !sortAscending;
+        sortAscending = column == columnPriority || column != sortedColumn || !sortAscending;
         sortedColumn = column;
         SortModList();
     }
 
     private void SortModList()
     {
-        var positions = ModManager.LoadOrder.Index().ToDictionary(entry => entry.Item.ModId, entry => entry.Index);
+        var priorities = ModManager.LoadOrder.Reverse().Index().ToDictionary(entry => entry.Item.ModId, entry => entry.Index);
         var comparer = sortColumns.TryGetValue(sortedColumn, out var column) ? new ModComparer(column, sortAscending) : null;
 
         listViewMods.ListViewItemSorter = Comparer<ListViewItem>.Create((a, b) =>
         {
             Mod x = (Mod)a.Tag!, y = (Mod)b.Tag!;
             var result = comparer?.Compare(x, y) ?? 0;
-            return result != 0 ? result : positions[x.ModId].CompareTo(positions[y.ModId]);
+            return result != 0 ? result : priorities[x.ModId].CompareTo(priorities[y.ModId]);
         });
 
         foreach (var (header, text) in columnTexts)
@@ -787,17 +787,17 @@ public partial class MainForm : Form
 
     private void buttonMoveDown_Click(object sender, EventArgs e) => MoveSelectedMod(1);
 
-    private void MoveSelectedMod(int offset)
+    private void MoveSelectedMod(int priorityOffset)
     {
         var mod = GetSelectedMod();
         if (mod == null)
             return;
 
-        var wasSorted = sortedColumn != columnLoadOrder;
-        sortedColumn = columnLoadOrder;
+        var wasSorted = sortedColumn != columnPriority;
+        sortedColumn = columnPriority;
         sortAscending = true;
 
-        if (ModManager.CurrentGameSettings.Move(mod.ModId, offset))
+        if (ModManager.CurrentGameSettings.Move(mod.ModId, -priorityOffset))
         {
             ModManager.SaveGameSettings();
             PopulateModList(mod.ModId);
