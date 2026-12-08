@@ -55,9 +55,9 @@ public class GameSettings
     /// Brings <see cref="Mods"/> and <see cref="ActiveMods"/> in line with the mods that are available.
     /// </summary>
     /// <remarks>
-    /// Mods that are still available keep their load order, new mods are added after them in the given order, and
-    /// mods that are no longer available are removed from both lists. <see cref="Invalidated"/> is set only if the
-    /// load order of the active mods changes.
+    /// Mods that are still available keep their order. New mods take the lowest priorities, in the given order: they
+    /// are applied before every stored mod, the first one given last. Mods that are no longer available are removed
+    /// from both lists. <see cref="Invalidated"/> is set only if the load order of the active mods changes.
     /// </remarks>
     /// <param name="availableModIds">The IDs of every mod that can be used with this game and platform.</param>
     /// <returns><see langword="true"/> if either list changed; otherwise, <see langword="false"/>.</returns>
@@ -68,7 +68,7 @@ public class GameSettings
         var known = mods.ToHashSet();
         var activeLoadOrder = ActiveLoadOrder();
 
-        List<string> synced = [.. mods.Where(availableSet.Contains).Distinct(), .. available.Where(id => !known.Contains(id))];
+        List<string> synced = [.. available.Where(id => !known.Contains(id)).Reverse(), .. mods.Where(availableSet.Contains).Distinct()];
         var removedActive = activeMods.RemoveWhere(id => !availableSet.Contains(id));
         var modsChanged = !synced.SequenceEqual(mods);
 

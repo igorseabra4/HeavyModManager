@@ -16,28 +16,28 @@ public class GameSettingsTests
 
     private void Arrange(string[] mods, params string[] activeMods)
     {
-        settings.Sync(mods);
+        settings.Sync(Enumerable.Reverse(mods));
         foreach (var modId in activeMods)
             settings.ActivateMod(modId);
         settings.Invalidated = false;
     }
 
     [Fact]
-    public void Sync_NewIds_AppendsInGivenOrder()
+    public void Sync_NewIds_AddsInGivenPriorityOrder()
     {
         Assert.True(settings.Sync(["bravo", "alpha"]));
 
-        Assert.Equal(["bravo", "alpha"], settings.Mods);
+        Assert.Equal(["alpha", "bravo"], settings.Mods);
     }
 
     [Fact]
-    public void Sync_NewIdsWithStoredIds_AppendsAfterStoredIds()
+    public void Sync_NewIdsWithStoredIds_AppliesBeforeStoredIds()
     {
         Arrange(["bravo"]);
 
         settings.Sync(["alpha", "bravo", "charlie"]);
 
-        Assert.Equal(["bravo", "alpha", "charlie"], settings.Mods);
+        Assert.Equal(["charlie", "alpha", "bravo"], settings.Mods);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class GameSettingsTests
     {
         settings.Sync(["alpha", "bravo", "alpha"]);
 
-        Assert.Equal(["alpha", "bravo"], settings.Mods);
+        Assert.Equal(["bravo", "alpha"], settings.Mods);
     }
 
     [Fact]
