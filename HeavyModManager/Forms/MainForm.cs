@@ -3,10 +3,10 @@ using HeavyModManager.Enum;
 using HeavyModManager.Forms;
 using HeavyModManager.Forms.Other;
 using HeavyModManager.Functions;
+using HeavyModManager.Mods;
 using HeavyModManager.Properties;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.Json;
 
 namespace HeavyModManager;
 
@@ -21,6 +21,18 @@ public partial class MainForm : Form
 
         InitializeComponent();
 
+        sortColumns = new()
+        {
+            [columnName] = ModSortColumn.Name,
+            [columnAuthor] = ModSortColumn.Author,
+            [columnPlatform] = ModSortColumn.Platform,
+            [columnVersion] = ModSortColumn.Version,
+            [columnCreatedDate] = ModSortColumn.CreatedAt,
+            [columnUpdatedDate] = ModSortColumn.UpdatedAt,
+        };
+        columnTexts = listViewMods.Columns.Cast<ColumnHeader>().ToDictionary(column => column, column => column.Text);
+        sortedColumn = columnPriority;
+
         labelStatus.Text = "0 mods selected";
         SetThemeDropdownValues(); // Must come after InitializeComponent
         InitializeManageMenus();
@@ -33,6 +45,7 @@ public partial class MainForm : Form
         IconManager.SetIcon(this);
 
         CheckForLegacyMods();
+        ModManager.ReloadMods();
 
         toolTip = new ToolTip();
         aboutBox = new AboutBox();
@@ -116,7 +129,8 @@ public partial class MainForm : Form
             if (IsValidFile(file))
                 ZipManager.InstallMod(file);
 
-        ModManager.RefreshModList();
+        ModManager.ReloadMods();
+        ModManager.Invalidate();
         PopulateModList();
     }
 
@@ -182,6 +196,36 @@ public partial class MainForm : Form
             MessageBoxIcon.Information
         );
     }
+
+    private void ReportUnreadableMods()
+    {
+        var unreadable = ModManager.Catalog?.Unreadable;
+        if (unreadable is not { Count: > 0 })
+            return;
+
+        var openModsFolder = new TaskDialogButton(GlobalResources.openModsFolder);
+        var ok = TaskDialogButton.OK;
+        var page = new TaskDialogPage
+        {
+            Caption = GlobalResources.unreadableModsTitle,
+            Text = $"{GlobalResources.unreadableModsMessage}\n\n{string.Join("\n", unreadable.Select(mod => $"• {DescribeUnreadableMod(mod)}"))}",
+            Icon = TaskDialogIcon.Warning,
+            Buttons = { openModsFolder, ok },
+            DefaultButton = ok,
+        };
+
+        if (TaskDialog.ShowDialog(this, page) == openModsFolder)
+            Process.Start("explorer.exe", [ModManager.ModsFolderPath]);
+    }
+
+    private static string DescribeUnreadableMod(UnreadableMod mod) => mod.Reason switch
+    {
+        UnreadableModReason.NoMod => string.Format(GlobalResources.unreadableModNoMod, mod.FolderName),
+        UnreadableModReason.ModIdMismatch => string.Format(GlobalResources.unreadableModIdMismatch, mod.FolderName, mod.Detail),
+        UnreadableModReason.AmbiguousModJson => string.Format(GlobalResources.unreadableModAmbiguousModJson, mod.FolderName),
+        UnreadableModReason.ReadFailed => string.Format(GlobalResources.unreadableModReadFailed, mod.FolderName, mod.Detail),
+        _ => mod.FolderName,
+    };
 
     private void InitializeManageMenus()
     {
@@ -301,6 +345,8 @@ public partial class MainForm : Form
 
     private void MainForm_Shown(object sender, EventArgs e)
     {
+        ReportUnreadableMods();
+
         if (ModManager.CheckForUpdatesOnStartup)
             TryUpdate();
 
@@ -313,6 +359,7 @@ public partial class MainForm : Form
     private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
     {
         SaveSettings();
+        ModManager.SaveGameSettings();
     }
 
     private void SaveSettings()
@@ -482,7 +529,7 @@ public partial class MainForm : Form
     private void createModToolStripMenuItem_Click(object sender, EventArgs e)
     {
         new CreateMod().ShowDialog();
-        ModManager.RefreshModList();
+        ModManager.ReloadMods();
         PopulateModList();
     }
 
@@ -492,7 +539,9 @@ public partial class MainForm : Form
         if (mod != null)
         {
             new CreateMod(mod).ShowDialog();
-            ModManager.RefreshModList();
+            ModManager.ReloadMods();
+            if (ModManager.CurrentGameSettings?.ActiveMods.Contains(mod.ModId) is true)
+                ModManager.Invalidate();
             PopulateModList(mod.ModId);
         }
     }
@@ -520,7 +569,7 @@ public partial class MainForm : Form
             if (dr == DialogResult.Yes)
             {
                 ModManager.DeleteMod(mod.ModId);
-                ModManager.RefreshModList();
+                ModManager.ReloadMods();
                 PopulateModList();
             }
         }
@@ -547,14 +596,13 @@ public partial class MainForm : Form
     }
 
     private int programaticCheckChanges = 0;
-    private int _sortColumn = -1;
-    private bool _sortAscending = true;
 
     private void PopulateModList(string selectedModId = "")
     {
         pictureBoxMod.Image = Resources.image_placeholder;
 
         labelModInfo.Text = "";
+        listViewMods.ListViewItemSorter = null;
         listViewMods.Items.Clear();
 
         editModToolStripMenuItem.Enabled = false;
@@ -567,32 +615,21 @@ public partial class MainForm : Form
         zipModToolStripMenuItemContext.Enabled = false;
         openModFolderToolStripMenuItemContext.Enabled = false;
 
-        var activePlatform = ModManager.CurrentPlatform;
-
-        foreach (var modId in ModManager.CurrentGameSettings.Mods.ToList())
+        foreach (var (index, mod) in ModManager.LoadOrder.Reverse().Index())
         {
-            var modJsonPath = ModManager.GetModJsonPath(modId);
-            if (!File.Exists(modJsonPath))
-            {
-                ModManager.CurrentGameSettings.RemoveMod(modId);
-                continue;
-            }
-            var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
             bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
-            if (mod.Platform == activePlatform || mod.Platform == GamePlatform.Unknown)
-            {
-                if (active)
-                    programaticCheckChanges++;
-                listViewMods.Items.Add(ListViewItemFromMod(mod, active, selectedModId == mod.ModId));
-            }
+            if (active)
+                programaticCheckChanges++;
+            listViewMods.Items.Add(ListViewItemFromMod(mod, index + 1, active, selectedModId == mod.ModId));
         }
 
+        SortModList();
         UpdateStatusLabel();
         UpdateActionButtons();
         ShowToolTip();
     }
 
-    private static ListViewItem ListViewItemFromMod(Mod mod, bool active, bool selected)
+    private static ListViewItem ListViewItemFromMod(Mod mod, int priority, bool active, bool selected)
     {
         ListViewItem item = new(mod.ModName)
         {
@@ -608,9 +645,39 @@ public partial class MainForm : Form
             new(item, mod.Version),
             new(item, mod.CreatedAt.ToShortDateString()),
             new(item, mod.UpdatedAt.ToShortDateString()),
+            new(item, priority.ToString(CultureInfo.CurrentCulture)),
         });
 
         return item;
+    }
+
+    private readonly Dictionary<ColumnHeader, ModSortColumn> sortColumns;
+    private readonly Dictionary<ColumnHeader, string> columnTexts;
+    private ColumnHeader sortedColumn;
+    private bool sortAscending = true;
+
+    private void listViewMods_ColumnClick(object sender, ColumnClickEventArgs e)
+    {
+        var column = listViewMods.Columns[e.Column];
+        sortAscending = column == columnPriority || column != sortedColumn || !sortAscending;
+        sortedColumn = column;
+        SortModList();
+    }
+
+    private void SortModList()
+    {
+        var priorities = ModManager.LoadOrder.Reverse().Index().ToDictionary(entry => entry.Item.ModId, entry => entry.Index);
+        var comparer = sortColumns.TryGetValue(sortedColumn, out var column) ? new ModComparer(column, sortAscending) : null;
+
+        listViewMods.ListViewItemSorter = Comparer<ListViewItem>.Create((a, b) =>
+        {
+            Mod x = (Mod)a.Tag!, y = (Mod)b.Tag!;
+            var result = comparer?.Compare(x, y) ?? 0;
+            return result != 0 ? result : priorities[x.ModId].CompareTo(priorities[y.ModId]);
+        });
+
+        foreach (var (header, text) in columnTexts)
+            header.Text = header == sortedColumn ? $"{text} {(sortAscending ? '▲' : '▼')}" : text;
     }
 
     private Mod? GetSelectedMod()
@@ -636,16 +703,6 @@ public partial class MainForm : Form
             ModManager.CurrentGameSettings.ActivateMod(mod.ModId);
         else
             ModManager.CurrentGameSettings.DeactivateMod(mod.ModId);
-
-        // Deactive mods that don't have the active platform
-        var platform = ModManager.CurrentPlatform;
-
-        foreach (var item in ModManager.CurrentGameSettings.ActiveMods.ToList())
-        {
-            var m = JsonSerializer.Deserialize<Mod>(File.ReadAllText(ModManager.GetModJsonPath(item)));
-            if (m.Platform != platform && m.Platform != GamePlatform.Unknown)
-                ModManager.CurrentGameSettings.DeactivateMod(m.ModId);
-        }
 
         ModManager.SaveGameSettings();
         UpdateStatusLabel();
@@ -726,117 +783,27 @@ public partial class MainForm : Form
             deleteModToolStripMenuItem_Click(sender, e);
     }
 
-    private void buttonMoveUp_Click(object sender, EventArgs e)
+    private void buttonMoveUp_Click(object sender, EventArgs e) => MoveSelectedMod(-1);
+
+    private void buttonMoveDown_Click(object sender, EventArgs e) => MoveSelectedMod(1);
+
+    private void MoveSelectedMod(int priorityOffset)
     {
         var mod = GetSelectedMod();
         if (mod == null)
             return;
 
-        int visualIndex = listViewMods.SelectedIndices[0];
-        if (visualIndex > 0)
+        var wasSorted = sortedColumn != columnPriority;
+        sortedColumn = columnPriority;
+        sortAscending = true;
+
+        if (ModManager.CurrentGameSettings.Move(mod.ModId, -priorityOffset))
         {
-            var displayedIndices = GetDisplayedModIndices();
-            var allMods = ModManager.CurrentGameSettings.Mods;
-            (allMods[displayedIndices[visualIndex]], allMods[displayedIndices[visualIndex - 1]]) =
-                (allMods[displayedIndices[visualIndex - 1]], allMods[displayedIndices[visualIndex]]);
-            ModManager.Invalidate();
+            ModManager.SaveGameSettings();
+            PopulateModList(mod.ModId);
         }
-        PopulateModList(mod.ModId);
-    }
-
-    private void buttonMoveDown_Click(object sender, EventArgs e)
-    {
-        var mod = GetSelectedMod();
-        if (mod == null)
-            return;
-
-        int visualIndex = listViewMods.SelectedIndices[0];
-        var displayedIndices = GetDisplayedModIndices();
-        if (visualIndex < displayedIndices.Count - 1)
-        {
-            var allMods = ModManager.CurrentGameSettings.Mods;
-            (allMods[displayedIndices[visualIndex]], allMods[displayedIndices[visualIndex + 1]]) =
-                (allMods[displayedIndices[visualIndex + 1]], allMods[displayedIndices[visualIndex]]);
-            ModManager.Invalidate();
-        }
-        PopulateModList(mod.ModId);
-    }
-
-    private List<int> GetDisplayedModIndices()
-    {
-        var activePlatform = ModManager.CurrentPlatform;
-        var allMods = ModManager.CurrentGameSettings.Mods;
-        var indices = new List<int>();
-
-        for (int i = 0; i < allMods.Count; i++)
-        {
-            var modJsonPath = ModManager.GetModJsonPath(allMods[i]);
-            if (!File.Exists(modJsonPath))
-                continue;
-            var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-            if (mod.Platform == activePlatform || mod.Platform == GamePlatform.Unknown)
-                indices.Add(i);
-        }
-
-        return indices;
-    }
-
-    private void listViewMods_ColumnClick(object sender, ColumnClickEventArgs e)
-    {
-        return;
-
-        if (_sortColumn == e.Column)
-            _sortAscending = !_sortAscending;
-        else
-        {
-            _sortColumn = e.Column;
-            _sortAscending = true;
-        }
-
-        SortModsByColumn(_sortColumn, _sortAscending);
-    }
-
-    private void SortModsByColumn(int column, bool ascending)
-    {
-        var activePlatform = ModManager.CurrentPlatform;
-        var allMods = ModManager.CurrentGameSettings.Mods;
-
-        var platformModIndices = new List<int>();
-        var platformMods = new List<Mod>();
-
-        for (int i = 0; i < allMods.Count; i++)
-        {
-            var modJsonPath = ModManager.GetModJsonPath(allMods[i]);
-            if (!File.Exists(modJsonPath))
-                continue;
-            var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-            if (mod.Platform == activePlatform || mod.Platform == GamePlatform.Unknown)
-            {
-                platformModIndices.Add(i);
-                platformMods.Add(mod);
-            }
-        }
-
-        platformMods.Sort((a, b) =>
-        {
-            int cmp = column switch
-            {
-                0 => string.Compare(a.ModName, b.ModName, StringComparison.OrdinalIgnoreCase),
-                1 => string.Compare(a.Author, b.Author, StringComparison.OrdinalIgnoreCase),
-                2 => string.Compare(ModManager.PlatformToStringFull(a.Platform), ModManager.PlatformToStringFull(b.Platform), StringComparison.OrdinalIgnoreCase),
-                3 => string.Compare(a.Version, b.Version, StringComparison.OrdinalIgnoreCase),
-                4 => a.CreatedAt.CompareTo(b.CreatedAt),
-                5 => a.UpdatedAt.CompareTo(b.UpdatedAt),
-                _ => 0
-            };
-            return ascending ? cmp : -cmp;
-        });
-
-        for (int i = 0; i < platformModIndices.Count; i++)
-            allMods[platformModIndices[i]] = platformMods[i].ModId;
-
-        ModManager.Invalidate();
-        PopulateModList();
+        else if (wasSorted)
+            SortModList();
     }
 
     private async void buttonCreateBackup_Click(object sender, EventArgs e)
@@ -1008,7 +975,9 @@ public partial class MainForm : Form
 
     private void buttonRefreshModList_Click(object sender, EventArgs e)
     {
-        ModManager.RefreshModList();
+        ModManager.ReloadMods();
+        ModManager.Invalidate();
+        ReportUnreadableMods();
         PopulateModList();
     }
 

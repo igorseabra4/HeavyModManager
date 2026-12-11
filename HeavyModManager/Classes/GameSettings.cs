@@ -3,65 +3,33 @@
 namespace HeavyModManager.Classes;
 
 /// <summary>
-/// The settings for a Heavy Iron game.
+/// The settings for a Heavy Iron game on one platform.
 /// </summary>
 public class GameSettings
 {
+    [JsonInclude, JsonPropertyName(nameof(Mods))]
+    private List<string> mods = [];
+
+    [JsonInclude, JsonPropertyName(nameof(ActiveMods)), JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+    private readonly HashSet<string> activeMods = [];
+
     /// <summary>
-    /// The list of available mods for the game.
+    /// The IDs of the game's mods, in the order they're applied: each mod overrides the ones before it, so the last has the highest priority.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> Mods => mods;
+
+    /// <summary>
+    /// The IDs of the mods that are applied to the game.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlySet<string> ActiveMods => activeMods;
+
+    /// <summary>
+    /// Whether the game must be rebuilt from its backup before it runs, because the applied mods changed.
     /// </summary>
     [JsonInclude]
-    public List<string> Mods { get; private set; }
-
-    /// <summary>
-    /// The list of active mods for the game.
-    /// </summary>
-    [JsonInclude]
-    public HashSet<string> ActiveMods { get; private set; }
-
-    /// <summary>
-    /// Whether the game settings are invalidated.
-    /// </summary>
-    [JsonInclude]
-    public bool Invalidated { get; set; }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GameSettings"/> class.
-    /// </summary>
-    [JsonConstructor]
-    public GameSettings()
-    {
-        Mods = new List<string>();
-        ActiveMods = new HashSet<string>();
-        Invalidated = true;
-    }
-
-    /// <summary>
-    /// Adds a mod to the game.
-    /// </summary>
-    /// <param name="mod"></param>
-    public void AddMod(Mod mod)
-    {
-        if (!Mods.Contains(mod.ModId))
-        {
-            Mods.Add(mod.ModId);
-            Invalidated = true;
-        }
-    }
-
-    /// <summary>
-    /// Removes a mod from the game.
-    /// </summary>
-    /// <param name="modId">The ID of the mod to remove</param>
-    public void RemoveMod(string modId)
-    {
-        if (Mods.Contains(modId))
-        {
-            Mods.Remove(modId);
-            ActiveMods.Remove(modId);
-            Invalidated = true;
-        }
-    }
+    public bool Invalidated { get; set; } = true;
 
     /// <summary>
     /// Activates a mod for the game.
@@ -69,7 +37,7 @@ public class GameSettings
     /// <param name="modId">The ID of the mod to activate</param>
     public void ActivateMod(string modId)
     {
-        ActiveMods.Add(modId);
+        activeMods.Add(modId);
         Invalidated = true;
     }
 
@@ -79,7 +47,69 @@ public class GameSettings
     /// <param name="modId">The ID of the mod to deactivate</param>
     public void DeactivateMod(string modId)
     {
-        ActiveMods.Remove(modId);
+        activeMods.Remove(modId);
         Invalidated = true;
+    }
+
+    /// <summary>
+    /// Brings <see cref="Mods"/> and <see cref="ActiveMods"/> in line with the mods that are available.
+    /// </summary>
+    /// <remarks>
+    /// Mods that are still available keep their order. New mods take the lowest priorities, in the given order: they
+    /// are applied before every stored mod, the first one given last. Mods that are no longer available are removed
+    /// from both lists. <see cref="Invalidated"/> is set only if the load order of the active mods changes.
+    /// </remarks>
+    /// <param name="availableModIds">The IDs of every mod that can be used with this game and platform.</param>
+    /// <returns><see langword="true"/> if either list changed; otherwise, <see langword="false"/>.</returns>
+    public bool Sync(IEnumerable<string> availableModIds)
+    {
+        var available = availableModIds.Distinct().ToList();
+        var availableSet = available.ToHashSet();
+        var known = mods.ToHashSet();
+        var activeLoadOrder = ActiveLoadOrder();
+
+        List<string> synced = [.. available.Where(id => !known.Contains(id)).Reverse(), .. mods.Where(availableSet.Contains).Distinct()];
+        var removedActive = activeMods.RemoveWhere(id => !availableSet.Contains(id));
+        var modsChanged = !synced.SequenceEqual(mods);
+
+        mods = synced;
+        InvalidateIfChanged(activeLoadOrder);
+
+        return modsChanged || removedActive > 0;
+    }
+
+    /// <summary>
+    /// Moves a mod in the load order.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Invalidated"/> is set only if the load order of the active mods changes.
+    /// </remarks>
+    /// <param name="modId">The ID of the mod to move.</param>
+    /// <param name="offset">How many places to move the mod: negative moves it earlier, positive later. The move stops at either end of the list.</param>
+    /// <returns><see langword="true"/> if the mod moved; otherwise, <see langword="false"/>.</returns>
+    public bool Move(string modId, int offset)
+    {
+        var index = mods.IndexOf(modId);
+        if (index < 0)
+            return false;
+
+        var target = Math.Clamp(index + offset, 0, mods.Count - 1);
+        if (target == index)
+            return false;
+
+        var activeLoadOrder = ActiveLoadOrder();
+        mods.RemoveAt(index);
+        mods.Insert(target, modId);
+        InvalidateIfChanged(activeLoadOrder);
+
+        return true;
+    }
+
+    private string[] ActiveLoadOrder() => [.. mods.Where(activeMods.Contains)];
+
+    private void InvalidateIfChanged(string[] previousActiveLoadOrder)
+    {
+        if (!previousActiveLoadOrder.SequenceEqual(ActiveLoadOrder()))
+            Invalidated = true;
     }
 }

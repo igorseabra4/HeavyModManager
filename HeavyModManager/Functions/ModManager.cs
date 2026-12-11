@@ -3,6 +3,7 @@ using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using HeavyModManager.Forms;
 using HeavyModManager.Forms.Other;
+using HeavyModManager.Mods;
 using SevenZipLib;
 using System.Diagnostics;
 using System.Globalization;
@@ -417,48 +418,38 @@ public static class ModManager
         CurrentGameSettings = File.Exists(GameSettingsPath) ?
             JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(GameSettingsPath)) :
             new GameSettings();
+        SyncGameSettings();
     }
 
-    public static void RefreshModList()
+    /// <summary>
+    /// Every mod in the mods folder, as read by the last <see cref="ReloadMods"/>; <see langword="null"/> until it first runs.
+    /// </summary>
+    public static ModCatalog? Catalog { get; private set; }
+
+    /// <summary>
+    /// The current game and platform's mods, in the order they're applied: each mod overrides the ones before it, so the last has the highest priority.
+    /// </summary>
+    public static IEnumerable<Mod> LoadOrder =>
+        CurrentGameSettings?.Mods.Select(modId => Catalog?.Find(modId)).OfType<Mod>() ?? [];
+
+    /// <summary>
+    /// Reads every mod from the mods folder into <see cref="Catalog"/>, then brings the current game settings in line with it.
+    /// </summary>
+    public static void ReloadMods()
     {
-        if (!Directory.Exists(ModsFolderPath))
-            Directory.CreateDirectory(ModsFolderPath);
+        Directory.CreateDirectory(ModsFolderPath);
+        Catalog = ModCatalog.Load(ModsFolderPath);
+        SyncGameSettings();
+    }
 
-        foreach (var modFolder in Directory.GetDirectories(ModsFolderPath))
-        {
-            try
-            {
-                var modJsonPath = Path.Combine(modFolder, "mod.json");
-                if (File.Exists(modJsonPath))
-                {
-                    var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-                    if (mod.Game == CurrentGame)
-                    {
-                        CurrentGameSettings.AddMod(mod);
-                    }
-                }
-            }
-            catch
-            {
-            }
-        }
+    private static void SyncGameSettings()
+    {
+        // Syncing against a catalog that hasn't loaded yet would remove every mod from the load order.
+        if (Catalog is null || CurrentGameSettings is null || CurrentGame is Game.Null || CurrentPlatform is GamePlatform.Unknown)
+            return;
 
-        foreach (var modId in CurrentGameSettings.Mods.ToList())
-        {
-            try
-            {
-                var modJsonPath = GetModJsonPath(modId);
-                if (!File.Exists(modJsonPath))
-                {
-                    CurrentGameSettings.RemoveMod(modId);
-                }
-            }
-            catch
-            {
-            }
-        }
-
-        Invalidate();
+        if (CurrentGameSettings.Sync(Catalog.CompatibleWith(CurrentGame, CurrentPlatform).Select(mod => mod.ModId)))
+            SaveGameSettings();
     }
 
     public static void InstallMod()
@@ -474,7 +465,8 @@ public static class ModManager
         {
             foreach (var fileName in openFile.FileNames)
                 ZipManager.InstallMod(fileName);
-            RefreshModList();
+            ReloadMods();
+            Invalidate();
         }
     }
 
@@ -646,46 +638,38 @@ public static class ModManager
         var modsUsingCustomGameId = 0;
         string? gcGameId = null;
 
-        var mods = CurrentGameSettings.Mods;
-        if (specificMod != null)
+        List<Mod> loadOrder = [.. LoadOrder];
+        var specific = loadOrder.Find(mod => mod.ModId == specificMod);
+        IEnumerable<Mod> mods = specific is not null ? [specific] : loadOrder.Where(mod => CurrentGameSettings.ActiveMods.Contains(mod.ModId));
+
+        foreach (var mod in mods) // Loop in this order to maintain priority of latest
         {
-            mods = [.. mods.Where(mod => mod == specificMod)];
-            if (mods.Count == 0)
-                mods = CurrentGameSettings.Mods;
-        }
+            mod.RemoveRemoveFiles();
+            mod.CopyFiles();
+            mod.ApplyIniPatches();
 
-        foreach (var modId in mods) // Loop in this order to maintain priority of latest
-            if (CurrentGameSettings.ActiveMods.Contains(modId) || (specificMod != null && modId == specificMod))
+            if (CurrentPlatform == GamePlatform.GameCube)
             {
-                var modJsonPath = GetModJsonPath(modId);
-                var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
+                if (mod.ApplyIPSPatch(ref executable) | mod.ApplyDolPatches(ref executable))
+                    patchesExecutable = true;
 
-                mod.RemoveRemoveFiles();
-                mod.CopyFiles();
-                mod.ApplyIniPatches();
+                if (!string.IsNullOrEmpty(mod.ArCodes))
+                    AddOrReplaceCodes(ref arCodes, mod.GetArCodes());
 
-                if (CurrentPlatform == GamePlatform.GameCube)
+                if (!string.IsNullOrEmpty(mod.GeckoCodes))
+                    AddOrReplaceCodes(ref geckoCodes, mod.GetGeckoCodes());
+
+                // todo: codes for other platforms
+
+                if (!string.IsNullOrWhiteSpace(mod.GameId))
                 {
-                    if (mod.ApplyIPSPatch(ref executable) | mod.ApplyDolPatches(ref executable))
-                        patchesExecutable = true;
-
-                    if (!string.IsNullOrEmpty(mod.ArCodes))
-                        AddOrReplaceCodes(ref arCodes, mod.GetArCodes());
-
-                    if (!string.IsNullOrEmpty(mod.GeckoCodes))
-                        AddOrReplaceCodes(ref geckoCodes, mod.GetGeckoCodes());
-
-                    // todo: codes for other platforms
-
-                    if (!string.IsNullOrWhiteSpace(mod.GameId))
-                    {
-                        gcGameId = mod.GameId;
-                        modsUsingCustomGameId++;
-                    }
+                    gcGameId = mod.GameId;
+                    modsUsingCustomGameId++;
                 }
-
-                // Todo: executable patching for other platforms
             }
+
+            // Todo: executable patching for other platforms
+        }
 
         if (CurrentPlatform == GamePlatform.GameCube)
         {
