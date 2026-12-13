@@ -418,4 +418,25 @@ Supported games: Scooby, BFBB, Movie, Incredibles, Underminer, RatProto</value>
   <data name="saveIso" xml:space="preserve">
     <value>Save ISO...</value>
   </data>
+  <data name="openModsFolder" xml:space="preserve">
+    <value>&amp;Open Mods Folder</value>
+  </data>
+  <data name="unreadableModsTitle" xml:space="preserve">
+    <value>Some mods couldn't be loaded</value>
+  </data>
+  <data name="unreadableModsMessage" xml:space="preserve">
+    <value>These mods were skipped. Fix or remove them, then click "Refresh Mods".</value>
+  </data>
+  <data name="unreadableModNoMod" xml:space="preserve">
+    <value>{0}: mod.json doesn't contain a mod.</value>
+  </data>
+  <data name="unreadableModIdMismatch" xml:space="preserve">
+    <value>{0}: the mod ID "{1}" doesn't match the folder name.</value>
+  </data>
+  <data name="unreadableModAmbiguousModJson" xml:space="preserve">
+    <value>{0}: several files are named mod.json in different cases. Rename one to exactly mod.json.</value>
+  </data>
+  <data name="unreadableModReadFailed" xml:space="preserve">
+    <value>{0}: mod.json couldn't be read. {1}</value>
+  </data>
 </root>

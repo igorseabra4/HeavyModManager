@@ -1,4 +1,5 @@
 ﻿using HeavyModManager.Classes;
+using HeavyModManager.Mods;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -10,7 +11,7 @@ namespace HeavyModManager.Functions;
 /// </summary>
 public static class ZipManager
 {
-    public static void InstallMod(string fileName)
+    public static void InstallMod(string fileName, string modsFolderPath)
     {
         using var file = File.OpenRead(fileName);
         using var zip = new ZipArchive(file, ZipArchiveMode.Read);
@@ -46,9 +47,10 @@ public static class ZipManager
             mod.Platform = GamePlatform.GameCube;
         }
 
-        var modPath = ModManager.GetModPath(mod.ModId);
+        var modPath = Path.Combine(modsFolderPath, mod.ModId);
 
-        ModManager.DeleteMod(mod.ModId);
+        if (Directory.Exists(modPath))
+            Directory.Delete(modPath, true);
         Directory.CreateDirectory(modPath);
 
         foreach (var entry in zip.Entries)
@@ -67,18 +69,14 @@ public static class ZipManager
 
             entry.ExtractToFile(destinationPath, true);
         }
-        // Update mod.json with the correct platform in case it was migrated
 
+        // Update mod.json with the correct platform in case it was migrated
         if (needToUpdateModJson)
-        {
-            mod.SaveModJson(false);
-        }
+            mod.SaveModJson(true, modPath);
     }
 
-    public static void ZipMod(string modId, string fileName)
+    public static void ZipMod(string modPath, string fileName)
     {
-        var modPath = ModManager.GetModPath(modId);
-
         if (!Directory.Exists(modPath))
         {
             // TODO: Localize!

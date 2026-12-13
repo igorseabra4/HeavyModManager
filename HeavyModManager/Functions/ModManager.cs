@@ -3,6 +3,7 @@ using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using HeavyModManager.Forms;
 using HeavyModManager.Forms.Other;
+using HeavyModManager.Mods;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
@@ -13,7 +14,7 @@ namespace HeavyModManager.Functions;
 /// <summary>
 /// Contains functions related to managing mods.
 /// </summary>
-public static class ModManager
+public class ModManager
 {
     /// <summary>
     /// Returns the short name of a Heavy Iron game.
@@ -226,33 +227,40 @@ public static class ModManager
         Game.HollywoodWorkout
     };
 
-    public static string ModManagerSettingsPath => Path.Combine(Application.StartupPath, "settings.json");
+    public ModManager(string startupPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(startupPath);
+        StartupPath = startupPath;
+    }
 
-    public static string ModsFolderPath => Path.Combine(Application.StartupPath, "Mods");
-    public static string GetModPath(string modId) => Path.Combine(ModsFolderPath, modId);
-    public static string GetModJsonPath(string modId) => Path.Combine(GetModPath(modId), "mod.json");
-    public static string GetModFilesPath(string modId) => Path.Combine(GetModPath(modId), "files");
+    public string StartupPath { get; }
 
-    public static string XdvdfsPath => Path.Combine(Application.StartupPath, "External", "xdvdfs", "xdvdfs.exe");
-   
-    public static bool XdvdfsIsDownloaded => File.Exists(XdvdfsPath);
+    public string ModManagerSettingsPath => Path.Combine(StartupPath, "settings.json");
 
-    
-    public static string GameFolderPath => Path.Combine(Application.StartupPath, "Games", PlatformToShortString(CurrentPlatform), GameToString(CurrentGame));
-    public static string GameSettingsPath => Path.Combine(GameFolderPath, "game.json");
-    public static string GameBackupPath => Path.Combine(GameFolderPath, "backup");
-    public static string GameBackupFilesPath => Path.Combine(GameFolderPath, "backup", CurrentPlatform == GamePlatform.GameCube ? "files" : "");
-    public static string GameBackupSysPath => Path.Combine(GameFolderPath, "backup", CurrentPlatform == GamePlatform.GameCube ? "sys" : "");
-    public static string GameBackupINIPath => Path.Combine(GameBackupFilesPath, GameIniFileName(CurrentGame));
-    public static string GameGamePath => Path.Combine(GameFolderPath, "game");
-    public static string GameGameFilesPath => Path.Combine(GameGamePath, CurrentPlatform == GamePlatform.GameCube ? "files" : "");
-    public static string GameGameSysPath => Path.Combine(GameGamePath, CurrentPlatform == GamePlatform.GameCube ? "sys" : "");
-    public static string GameGameINIPath => Path.Combine(GameGameFilesPath, GameIniFileName(CurrentGame));
-    public static string GameBuildPath => Path.Combine(GameFolderPath, "iso");
-    public static string GameIsoPath => Path.Combine(GameBuildPath, "game.iso");
-    public static string GameExecutablePath => Path.Combine(GameGameSysPath, "main.dol");
+    public string ModsFolderPath => Path.Combine(StartupPath, "Mods");
+    public string GetModPath(string modId) => Path.Combine(ModsFolderPath, modId);
+    public string GetModJsonPath(string modId) => Path.Combine(GetModPath(modId), "mod.json");
+    public string GetModFilesPath(string modId) => Path.Combine(GetModPath(modId), "files");
 
-    public static bool EmulatorPathIsSet(GamePlatform platform)
+    public string XdvdfsPath => Path.Combine(StartupPath, "External", "xdvdfs", "xdvdfs.exe");
+
+    public bool XdvdfsIsDownloaded => File.Exists(XdvdfsPath);
+
+    public string GameFolderPath => Path.Combine(StartupPath, "Games", PlatformToShortString(CurrentPlatform), GameToString(CurrentGame));
+    public string GameSettingsPath => Path.Combine(GameFolderPath, "game.json");
+    public string GameBackupPath => Path.Combine(GameFolderPath, "backup");
+    public string GameBackupFilesPath => Path.Combine(GameFolderPath, "backup", CurrentPlatform == GamePlatform.GameCube ? "files" : "");
+    public string GameBackupSysPath => Path.Combine(GameFolderPath, "backup", CurrentPlatform == GamePlatform.GameCube ? "sys" : "");
+    public string GameBackupINIPath => Path.Combine(GameBackupFilesPath, GameIniFileName(CurrentGame));
+    public string GameGamePath => Path.Combine(GameFolderPath, "game");
+    public string GameGameFilesPath => Path.Combine(GameGamePath, CurrentPlatform == GamePlatform.GameCube ? "files" : "");
+    public string GameGameSysPath => Path.Combine(GameGamePath, CurrentPlatform == GamePlatform.GameCube ? "sys" : "");
+    public string GameGameINIPath => Path.Combine(GameGameFilesPath, GameIniFileName(CurrentGame));
+    public string GameBuildPath => Path.Combine(GameFolderPath, "iso");
+    public string GameIsoPath => Path.Combine(GameBuildPath, "game.iso");
+    public string GameExecutablePath => Path.Combine(GameGameSysPath, "main.dol");
+
+    public bool EmulatorPathIsSet(GamePlatform platform)
     {
         switch (platform)
         {
@@ -268,26 +276,26 @@ public static class ModManager
     }
 
 
-    public static bool CheckForUpdatesOnStartup { get; set; }
-    public static DateTimeOffset? LastUpdateCheckUtc { get; set; }
-    public static bool DeveloperMode { get; set; }
-    public static string DolphinPath { get; set; }
-    public static string DolphinFolderPath { get; set; }
-    public static string XemuPath { get; set; }
-    public static string PCSX2Path { get; set; }
-    public static string DolphinCommandLineArgs { get; set; }
-    public static string XemuCommandLineArgs { get; set; }
-    public static string PCSX2CommandLineArgs { get; set; }
-    public static bool OpenIsoAfterExport { get; set; }
-    public static string DefaultModAuthor {  get; set; }
+    public bool CheckForUpdatesOnStartup { get; set; }
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+    public bool DeveloperMode { get; set; }
+    public string DolphinPath { get; set; } = "";
+    public string DolphinFolderPath { get; set; } = "";
+    public string XemuPath { get; set; } = "";
+    public string PCSX2Path { get; set; } = "";
+    public string DolphinCommandLineArgs { get; set; } = "";
+    public string XemuCommandLineArgs { get; set; } = "";
+    public string PCSX2CommandLineArgs { get; set; } = "";
+    public bool OpenIsoAfterExport { get; set; }
+    public string DefaultModAuthor { get; set; } = "";
 
-    public static Game CurrentGame { get; set; }
-    public static GamePlatform CurrentPlatform { get; set; } = GamePlatform.Unknown;
-    public static GameSettings? CurrentGameSettings { get; private set; } = null;
+    public Game CurrentGame { get; set; }
+    public GamePlatform CurrentPlatform { get; set; } = GamePlatform.Unknown;
+    public GameSettings? CurrentGameSettings { get; private set; } = null;
 
     private static string[] ValidThumbnailExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".tif"];
 
-    public static bool ModHasImage(Mod mod)
+    public bool ModHasImage(Mod mod)
     {
         string modPath = GetModPath(mod.ModId);
         foreach (var ext in ValidThumbnailExtensions)
@@ -299,7 +307,7 @@ public static class ModManager
         return false;
     }
 
-    public static Bitmap? GetModImage(Mod mod)
+    public Bitmap? GetModImage(Mod mod)
     {
         string modPath = GetModPath(mod.ModId);
         foreach (var ext in ValidThumbnailExtensions)
@@ -311,7 +319,7 @@ public static class ModManager
         return null;
     }
 
-    public static void SaveSettings(ModManagerSettings settings)
+    public void SaveSettings(ModManagerSettings settings)
     {
         settings.CurrentGame = CurrentGame;
         settings.CurrentPlatform = CurrentPlatform;
@@ -335,7 +343,7 @@ public static class ModManager
         File.WriteAllText(ModManagerSettingsPath, JsonSerializer.Serialize(settings));
     }
 
-    public static ModManagerSettings LoadSettings()
+    public ModManagerSettings LoadSettings()
     {
         ModManagerSettings? settings;
         try
@@ -388,7 +396,7 @@ public static class ModManager
         return settings;
     }
 
-    public static void SetCurrentGamePlatform(Game game, GamePlatform platform)
+    public void SetCurrentGamePlatform(Game game, GamePlatform platform)
     {
         if (CurrentGame != game || CurrentPlatform != platform)
             SaveGameSettings();
@@ -397,7 +405,7 @@ public static class ModManager
         RefreshGameSettings();
     }
 
-    public static void SaveGameSettings()
+    public void SaveGameSettings()
     {
         if (CurrentGame != Game.Null && CurrentGameSettings != null && CurrentPlatform != GamePlatform.Unknown)
         {
@@ -408,56 +416,46 @@ public static class ModManager
         }
     }
 
-    public static void RefreshGameSettings()
+    public void RefreshGameSettings()
     {
         CurrentGameSettings = File.Exists(GameSettingsPath) ?
             JsonSerializer.Deserialize<GameSettings>(File.ReadAllText(GameSettingsPath)) :
             new GameSettings();
+        SyncGameSettings();
     }
 
-    public static void RefreshModList()
+    /// <summary>
+    /// Every mod in the mods folder, as read by the last <see cref="ReloadMods"/>; <see langword="null"/> until it first runs.
+    /// </summary>
+    public ModCatalog? Catalog { get; private set; }
+
+    /// <summary>
+    /// The current game and platform's mods, in the order they're applied: each mod overrides the ones before it, so the last has the highest priority.
+    /// </summary>
+    public IEnumerable<Mod> LoadOrder =>
+        CurrentGameSettings?.Mods.Select(modId => Catalog?.Find(modId)).OfType<Mod>() ?? [];
+
+    /// <summary>
+    /// Reads every mod from the mods folder into <see cref="Catalog"/>, then brings the current game settings in line with it.
+    /// </summary>
+    public void ReloadMods()
     {
-        if (!Directory.Exists(ModsFolderPath))
-            Directory.CreateDirectory(ModsFolderPath);
-
-        foreach (var modFolder in Directory.GetDirectories(ModsFolderPath))
-        {
-            try
-            {
-                var modJsonPath = Path.Combine(modFolder, "mod.json");
-                if (File.Exists(modJsonPath))
-                {
-                    var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
-                    if (mod.Game == CurrentGame)
-                    {
-                        CurrentGameSettings.AddMod(mod);
-                    }
-                }
-            }
-            catch
-            {
-            }
-        }
-
-        foreach (var modId in CurrentGameSettings.Mods.ToList())
-        {
-            try
-            {
-                var modJsonPath = GetModJsonPath(modId);
-                if (!File.Exists(modJsonPath))
-                {
-                    CurrentGameSettings.RemoveMod(modId);
-                }
-            }
-            catch
-            {
-            }
-        }
-
-        Invalidate();
+        Directory.CreateDirectory(ModsFolderPath);
+        Catalog = ModCatalog.Load(ModsFolderPath);
+        SyncGameSettings();
     }
 
-    public static void InstallMod()
+    private void SyncGameSettings()
+    {
+        // Syncing against a catalog that hasn't loaded yet would remove every mod from the load order.
+        if (Catalog is null || CurrentGameSettings is null || CurrentGame is Game.Null || CurrentPlatform is GamePlatform.Unknown)
+            return;
+
+        if (CurrentGameSettings.Sync(Catalog.CompatibleWith(CurrentGame, CurrentPlatform).Select(mod => mod.ModId)))
+            SaveGameSettings();
+    }
+
+    public void InstallMod()
     {
         var openFile = new OpenFileDialog()
         {
@@ -469,72 +467,143 @@ public static class ModManager
         if (openFile.ShowDialog() == DialogResult.OK)
         {
             foreach (var fileName in openFile.FileNames)
-                ZipManager.InstallMod(fileName);
-            RefreshModList();
+                ZipManager.InstallMod(fileName, ModsFolderPath);
+            ReloadMods();
+            Invalidate();
         }
     }
 
-    public static void DeleteMod(string modId)
+    public void DeleteMod(string modId)
     {
         var path = GetModPath(modId);
         if (Directory.Exists(path))
             Directory.Delete(path, true);
     }
 
-    public static Result RestoreBackupIso(string isoPath)
+    public async Task<Result> RestoreBackupRvzAsync(string rvzPath)
     {
-        if (Directory.Exists(GameBackupPath))
-            Directory.Delete(GameBackupPath, true);
+        if (CurrentPlatform != GamePlatform.GameCube)
+            throw new InvalidOperationException("RVZ backups are only supported for GameCube games.");
+        if (!EmulatorPathIsSet(GamePlatform.GameCube))
+            throw new InvalidOperationException("Set the Dolphin executable path before creating a backup from RVZ.");
 
-        switch (CurrentPlatform)
+        string dolphinToolPath = Path.Combine(DolphinExecutableFolderPath, "DolphinTool.exe");
+        if (!File.Exists(dolphinToolPath))
+            throw new FileNotFoundException("DolphinTool.exe was not found next to the configured Dolphin executable.", dolphinToolPath);
+
+        string gameFolder = GameFolderPath;
+        string backupPath = GameBackupPath;
+        Directory.CreateDirectory(gameFolder);
+        string extractionPath = Path.Combine(gameFolder, ".backup-rvz-" + Guid.NewGuid().ToString("N"));
+        try
         {
-            case GamePlatform.GameCube:
-                GameCubeImage image;
-                
+            var psi = new ProcessStartInfo
+            {
+                FileName = dolphinToolPath,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("extract");
+            psi.ArgumentList.Add("-i");
+            psi.ArgumentList.Add(rvzPath);
+            psi.ArgumentList.Add("-o");
+            psi.ArgumentList.Add(extractionPath);
+            psi.ArgumentList.Add("-q");
+
+            using var process = Process.Start(psi) ?? throw new InvalidOperationException("Unable to start DolphinTool.");
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            string output = await outputTask;
+            string error = await errorTask;
+
+            if (process.ExitCode != 0 || !string.IsNullOrWhiteSpace(error))
+                throw new InvalidOperationException($"DolphinTool extraction failed (exit code {process.ExitCode}): {error}{output}");
+
+            ValidateBackupDirectory(extractionPath, GamePlatform.GameCube);
+            ReplaceBackupDirectory(extractionPath, backupPath);
+            return Result.Success;
+        }
+        finally
+        {
+            if (Directory.Exists(extractionPath))
+                Directory.Delete(extractionPath, true);
+        }
+    }
+
+    private static void ValidateBackupDirectory(string path, GamePlatform platform)
+    {
+        if (platform == GamePlatform.GameCube)
+        {
+            string filesPath = Path.Combine(path, "files");
+            string sysPath = Path.Combine(path, "sys");
+            string[] systemFiles = ["apploader.img", "bi2.bin", "boot.bin", "fst.bin", "main.dol"];
+            if (!Directory.Exists(filesPath) || !Directory.EnumerateFiles(filesPath, "*", SearchOption.AllDirectories).Any() ||
+                systemFiles.Any(file => !File.Exists(Path.Combine(sysPath, file))))
+                throw new InvalidDataException("The backup does not contain the expected GameCube files and system data.");
+        }
+        else if (!Directory.Exists(path) || !Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Any())
+        {
+            throw new InvalidDataException("The backup does not contain any files.");
+        }
+    }
+
+    private static void ReplaceBackupDirectory(string extractionPath, string backupPath)
+    {
+        string previousBackupPath = backupPath + ".previous-" + Guid.NewGuid().ToString("N");
+        bool hadBackup = Directory.Exists(backupPath);
+        if (hadBackup)
+            Directory.Move(backupPath, previousBackupPath);
+
+        try
+        {
+            Directory.Move(extractionPath, backupPath);
+        }
+        catch (Exception moveError) when (moveError is IOException or UnauthorizedAccessException)
+        {
+            if (hadBackup)
+            {
                 try
                 {
-                    image = new GameCubeImage(isoPath);
+                    Directory.Move(previousBackupPath, backupPath);
                 }
-                catch (Exception ex)
+                catch (Exception restoreError) when (restoreError is IOException or UnauthorizedAccessException)
                 {
-                    MessageBox.Show("Unable to read ISO: " + ex.Message, "Error reading ISO",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    throw new AggregateException($"Could not install the new backup or restore the previous backup. The previous backup is at {previousBackupPath}.", moveError, restoreError);
+                }
+            }
+            throw;
+        }
 
-                    return Result.Error;
-                }
+        if (hadBackup)
+            Directory.Delete(previousBackupPath, true);
+    }
 
-                Directory.CreateDirectory(GameBackupPath);
-                Directory.CreateDirectory(GameBackupFilesPath);
-                Directory.CreateDirectory(GameBackupSysPath);
-
-                try
-                {
-                    image.Dump(GameBackupFilesPath, GameBackupSysPath);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Unable to create backup from ISO: " + ex.Message, "Backup failed",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    Directory.Delete(GameBackupPath, true);
-                    return Result.Error;
-                }
-                break;
-            case GamePlatform.PlayStation2:
-                try
-                {
-                    IsoImage.Extract(isoPath, GameBackupPath);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Unable to create backup from ISO: " + ex.Message, "Backup failed",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    if (Directory.Exists(GameBackupPath))
-                        Directory.Delete(GameBackupPath, true);
-                    return Result.Error;
-                }
-                break;
-            case GamePlatform.Xbox:
-                {
+    public Result RestoreBackupIso(string isoPath)
+    {
+        var platform = CurrentPlatform;
+        string gameFolder = GameFolderPath;
+        string backupPath = GameBackupPath;
+        Directory.CreateDirectory(gameFolder);
+        string extractionPath = Path.Combine(gameFolder, ".backup-iso-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            switch (platform)
+            {
+                case GamePlatform.GameCube:
+                    var image = new GameCubeImage(isoPath);
+                    string filesPath = Path.Combine(extractionPath, "files");
+                    string sysPath = Path.Combine(extractionPath, "sys");
+                    Directory.CreateDirectory(filesPath);
+                    Directory.CreateDirectory(sysPath);
+                    image.Dump(filesPath, sysPath);
+                    break;
+                case GamePlatform.PlayStation2:
+                    IsoImage.Extract(isoPath, extractionPath);
+                    break;
+                case GamePlatform.Xbox:
                     if (!XdvdfsIsDownloaded)
                         return Result.MissingXdvdfs;
 
@@ -546,76 +615,86 @@ public static class ModManager
                         RedirectStandardError = true,
                         CreateNoWindow = true
                     };
-
                     psi.ArgumentList.Add("unpack");
-                    psi.ArgumentList.Add(isoPath); // in
-                    psi.ArgumentList.Add(GameBackupPath); // out
+                    psi.ArgumentList.Add(isoPath);
+                    psi.ArgumentList.Add(extractionPath);
 
-                    using var process = Process.Start(psi);
-
-                    string output = process.StandardOutput.ReadToEnd();
-                    string error = process.StandardError.ReadToEnd();
-
-                    process.WaitForExit();
-
-                    if (!string.IsNullOrEmpty(error))
-                        throw new Exception("Error extracting Xbox ISO: " + error);
-
+                    using (var process = Process.Start(psi) ?? throw new InvalidOperationException("Unable to start xdvdfs."))
+                    {
+                        var outputTask = process.StandardOutput.ReadToEndAsync();
+                        var errorTask = process.StandardError.ReadToEndAsync();
+                        process.WaitForExit();
+                        string output = outputTask.GetAwaiter().GetResult();
+                        string error = errorTask.GetAwaiter().GetResult();
+                        if (process.ExitCode != 0 || !string.IsNullOrWhiteSpace(error))
+                            throw new InvalidOperationException($"Error extracting Xbox ISO (exit code {process.ExitCode}): {error}{output}");
+                    }
                     break;
-                }
-            default:
-                throw new NotImplementedException("Backup restore for this platform is not implemented yet.");
-        }
+                default:
+                    throw new NotImplementedException("Backup restore for this platform is not implemented yet.");
+            }
 
-        return Result.Success;
+            ValidateBackupDirectory(extractionPath, platform);
+            ReplaceBackupDirectory(extractionPath, backupPath);
+            return Result.Success;
+        }
+        finally
+        {
+            if (Directory.Exists(extractionPath))
+                Directory.Delete(extractionPath, true);
+        }
     }
 
-    public static Result RestoreBackupFromFolder(string rootPath)
+    public Result RestoreBackupFromFolder(string rootPath)
     {
         var fs = new Microsoft.VisualBasic.Devices.Computer().FileSystem;
+        var platform = CurrentPlatform;
+        string gameFolder = GameFolderPath;
+        string backupPath = GameBackupPath;
 
-        if (Directory.Exists(GameBackupPath))
-            Directory.Delete(GameBackupPath, true);
+        if (platform == GamePlatform.GameCube && Path.GetFileName(rootPath).Equals("sys", StringComparison.OrdinalIgnoreCase))
+            rootPath = Path.GetDirectoryName(rootPath) ?? rootPath;
 
-        // Create backup directory
-        Directory.CreateDirectory(GameBackupPath);
+        if (platform == GamePlatform.GameCube &&
+            (!Directory.Exists(Path.Combine(rootPath, "files")) || !Directory.Exists(Path.Combine(rootPath, "sys"))))
+            return Result.Error;
 
-        // We only care about these paths if it's a GC backup
-        if (CurrentPlatform == GamePlatform.GameCube)
+        string extractionPath = Path.Combine(gameFolder, ".backup-folder-" + Guid.NewGuid().ToString("N"));
+        string relativeStagingPath = Path.GetRelativePath(Path.GetFullPath(rootPath), Path.GetFullPath(extractionPath));
+        if (relativeStagingPath != ".." && !relativeStagingPath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+            !Path.IsPathRooted(relativeStagingPath))
+            throw new InvalidOperationException("The source folder cannot contain the backup staging directory.");
+
+        Directory.CreateDirectory(gameFolder);
+        try
         {
-            // If rootpath folder name is sys, go one folder up.
-            if (Path.GetFileName(rootPath).Equals("sys", StringComparison.OrdinalIgnoreCase))
-                rootPath = Path.GetDirectoryName(rootPath) ?? rootPath;
+            if (platform == GamePlatform.GameCube)
+            {
+                fs.CopyDirectory(Path.Combine(rootPath, "files"), Path.Combine(extractionPath, "files"));
+                fs.CopyDirectory(Path.Combine(rootPath, "sys"), Path.Combine(extractionPath, "sys"));
+            }
+            else
+            {
+                fs.CopyDirectory(rootPath, extractionPath);
+            }
 
-            var files = Path.Combine(rootPath, "files");
-            var sys = Path.Combine(rootPath, "sys");
-
-            if (!Directory.Exists(files))
-                return Result.Error;
-            
-            if (!Directory.Exists(sys))
-                return Result.Error;
-
-            Directory.CreateDirectory(GameBackupFilesPath);
-            Directory.CreateDirectory(GameBackupSysPath);
-
-            fs.CopyDirectory(files, GameBackupFilesPath);
-            fs.CopyDirectory(sys, GameBackupSysPath);
+            ValidateBackupDirectory(extractionPath, platform);
+            ReplaceBackupDirectory(extractionPath, backupPath);
+            return Result.Success;
         }
-        else
+        finally
         {
-            fs.CopyDirectory(rootPath, GameBackupPath);
+            if (Directory.Exists(extractionPath))
+                Directory.Delete(extractionPath, true);
         }
-
-        return Result.Success;
     }
 
-    public static void Invalidate()
+    public void Invalidate()
     {
         CurrentGameSettings?.Invalidated = true;
     }
 
-    public static bool ResetGameFromBackup()
+    public bool ResetGameFromBackup()
     {
         if (!GameBackupExists())
         {
@@ -636,7 +715,7 @@ public static class ModManager
         return true;
     }
 
-    public static async Task<Result> ApplyMods(bool createIso, string? specificMod, string? bootLevel)
+    public async Task<Result> ApplyMods(bool createIso, string? specificMod, string? bootLevel)
     {
         if (!Directory.Exists(GameGamePath) && !ResetGameFromBackup())
             return Result.Error;
@@ -653,46 +732,38 @@ public static class ModManager
         var modsUsingCustomGameId = 0;
         string? gcGameId = null;
 
-        var mods = CurrentGameSettings.Mods;
-        if (specificMod != null)
+        List<Mod> loadOrder = [.. LoadOrder];
+        var specific = loadOrder.Find(mod => mod.ModId == specificMod);
+        IEnumerable<Mod> mods = specific is not null ? [specific] : loadOrder.Where(mod => CurrentGameSettings.ActiveMods.Contains(mod.ModId));
+
+        foreach (var mod in mods) // Loop in this order to maintain priority of latest
         {
-            mods = [.. mods.Where(mod => mod == specificMod)];
-            if (mods.Count == 0)
-                mods = CurrentGameSettings.Mods;
-        }
+            mod.RemoveRemoveFiles(GameGameFilesPath);
+            mod.CopyFiles(GetModFilesPath(mod.ModId), GameGameFilesPath);
+            mod.ApplyIniPatches(GameGameINIPath);
 
-        foreach (var modId in mods) // Loop in this order to maintain priority of latest
-            if (CurrentGameSettings.ActiveMods.Contains(modId) || (specificMod != null && modId == specificMod))
+            if (CurrentPlatform == GamePlatform.GameCube)
             {
-                var modJsonPath = GetModJsonPath(modId);
-                var mod = JsonSerializer.Deserialize<Mod>(File.ReadAllText(modJsonPath));
+                if (mod.ApplyIPSPatch(ref executable) | mod.ApplyDolPatches(ref executable))
+                    patchesExecutable = true;
 
-                mod.RemoveRemoveFiles();
-                mod.CopyFiles();
-                mod.ApplyIniPatches();
+                if (!string.IsNullOrEmpty(mod.ArCodes))
+                    AddOrReplaceCodes(ref arCodes, mod.GetArCodes());
 
-                if (CurrentPlatform == GamePlatform.GameCube)
+                if (!string.IsNullOrEmpty(mod.GeckoCodes))
+                    AddOrReplaceCodes(ref geckoCodes, mod.GetGeckoCodes());
+
+                // todo: codes for other platforms
+
+                if (!string.IsNullOrWhiteSpace(mod.GameId))
                 {
-                    if (mod.ApplyIPSPatch(ref executable) | mod.ApplyDolPatches(ref executable))
-                        patchesExecutable = true;
-
-                    if (!string.IsNullOrEmpty(mod.ArCodes))
-                        AddOrReplaceCodes(ref arCodes, mod.GetArCodes());
-
-                    if (!string.IsNullOrEmpty(mod.GeckoCodes))
-                        AddOrReplaceCodes(ref geckoCodes, mod.GetGeckoCodes());
-
-                    // todo: codes for other platforms
-
-                    if (!string.IsNullOrWhiteSpace(mod.GameId))
-                    {
-                        gcGameId = mod.GameId;
-                        modsUsingCustomGameId++;
-                    }
+                    gcGameId = mod.GameId;
+                    modsUsingCustomGameId++;
                 }
-
-                // Todo: executable patching for other platforms
             }
+
+            // Todo: executable patching for other platforms
+        }
 
         if (CurrentPlatform == GamePlatform.GameCube)
         {
@@ -719,7 +790,7 @@ public static class ModManager
         if (bootLevel != null)
         {
             var tempIniMod = new Mod() { INIReplacements = $"BOOT={bootLevel}" };
-            tempIniMod.ApplyIniPatches();
+            tempIniMod.ApplyIniPatches(GameGameINIPath);
         }
 
         if (CurrentPlatform != GamePlatform.GameCube && createIso) // need to build iso
@@ -750,20 +821,20 @@ public static class ModManager
         }
     }
 
-    private static string GetDefaultCodesGameId()
+    private string GetDefaultCodesGameId()
     {
         var strBuilder = new System.Text.StringBuilder(GameToGameID(CurrentGame));
         strBuilder[3] = 'H';
         return strBuilder.ToString();
     }
 
-    public static string GameDolphinSettingsPath(string gameId) => Path.Combine(DolphinFolderPath, "GameSettings", gameId + ".ini");
+    public string GameDolphinSettingsPath(string gameId) => Path.Combine(DolphinFolderPath, "GameSettings", gameId + ".ini");
 
-    public static string DolphinExecutableFolderPath => Path.GetDirectoryName(DolphinPath) ?? string.Empty;
+    public string DolphinExecutableFolderPath => Path.GetDirectoryName(DolphinPath) ?? string.Empty;
 
-    public static string GameDolphinSysSettingsPath(string gameId) => Path.Combine(DolphinExecutableFolderPath, "Sys", "GameSettings", gameId + ".ini");
+    public string GameDolphinSysSettingsPath(string gameId) => Path.Combine(DolphinExecutableFolderPath, "Sys", "GameSettings", gameId + ".ini");
 
-    private static void CreateCustomDolphinSettings(string destinationGameId, List<DolphinCode> arCodes, List<DolphinCode> geckoCodes)
+    private void CreateCustomDolphinSettings(string destinationGameId, List<DolphinCode> arCodes, List<DolphinCode> geckoCodes)
     {
         DolphinGameSettings dolphinSettings;
         var originalDolphinSettingsPath = GameDolphinSettingsPath(GameToGameID(CurrentGame));
@@ -793,14 +864,14 @@ public static class ModManager
         dolphinSettings.SaveTo(newDolphinSettingsPath);
     }
 
-    private static void CopyDolphinSysSettings(string destinationGameId)
+    private void CopyDolphinSysSettings(string destinationGameId)
     {
         var originalFile = GameDolphinSysSettingsPath(GameToGameID(CurrentGame));
         if (File.Exists(originalFile))
             File.Copy(originalFile, GameDolphinSysSettingsPath(destinationGameId), true);
     }
 
-    private static void ApplyGameIdOnDol(string gameId, ref byte[] dol)
+    private void ApplyGameIdOnDol(string gameId, ref byte[] dol)
     {
         switch (CurrentGame)
         {
@@ -844,7 +915,7 @@ public static class ModManager
             dol[startOffset + i] = (byte)gameId[i];
     }
 
-    private static void ApplyGameIdOnBootBin(string gameId)
+    private void ApplyGameIdOnBootBin(string gameId)
     {
         var bootBinPath = Path.Combine(GameGameSysPath, "boot.bin");
         var bootBin = File.ReadAllBytes(bootBinPath);
@@ -859,14 +930,14 @@ public static class ModManager
         File.WriteAllBytes(bootBinPath, bootBin);
     }
 
-    public static bool GameBackupExists()
+    public bool GameBackupExists()
     {
         var path = GameBackupPath;
         return Directory.Exists(path) &&
             Directory.EnumerateFileSystemEntries(path).Any();
     }
     
-    public static bool GameExists()
+    public bool GameExists()
     {
         var path = GameGamePath;
         return Directory.Exists(path) &&
@@ -884,7 +955,7 @@ public static class ModManager
     /// <summary>
     /// Runs the current patched game with the emulator
     /// </summary>
-    public static async Task<Result> RunGameAsync()
+    public async Task<Result> RunGameAsync()
     {
         Game game = CurrentGame;
         GamePlatform platform = CurrentPlatform;
@@ -934,7 +1005,7 @@ public static class ModManager
         return Result.Success;
     }
 
-    public static async Task<Result> BuildIso(string runPath)
+    public async Task<Result> BuildIso(string runPath)
     {
         if (!Path.Exists(GameBuildPath))
             Directory.CreateDirectory(GameBuildPath);
@@ -953,26 +1024,19 @@ public static class ModManager
 
         var result = await SaveISOAsync(runPath);
 
-        if (result == Result.MissingXdvdfs)
-            return Result.MissingXdvdfs;
+        if (result is Result.MissingXdvdfs)
+            return result;
 
         return Result.Success;
     }
 
-    private static string GetCommandLineArguments(GamePlatform platform)
+    private string GetCommandLineArguments(GamePlatform platform) => platform switch
     {
-        switch (platform)
-        {
-            case GamePlatform.GameCube:
-                return DolphinCommandLineArgs;
-            case GamePlatform.PlayStation2:
-                return PCSX2CommandLineArgs;
-            case GamePlatform.Xbox:
-                return XemuCommandLineArgs;
-            default:
-                return "";
-        }
-    }
+        GamePlatform.GameCube => DolphinCommandLineArgs,
+        GamePlatform.PlayStation2 => PCSX2CommandLineArgs,
+        GamePlatform.Xbox => XemuCommandLineArgs,
+        _ => "",
+    };
 
     public enum Result
     {
@@ -983,7 +1047,7 @@ public static class ModManager
         MissingGameFile
     }
 
-    public static async Task<Result> SaveISOAsync(string path)
+    public async Task<Result> SaveISOAsync(string path)
     {
         switch (CurrentPlatform)
         {
@@ -1043,7 +1107,7 @@ public static class ModManager
     /// <summary>
     /// Opens the settings.json file in the default text editor.
     /// </summary>
-    public static void OpenSettingsFile()
+    public void OpenSettingsFile()
     {
         Process.Start(new ProcessStartInfo
         {
@@ -1091,7 +1155,7 @@ public static class ModManager
         return $"{len:0.##} {sizes[order]}";
     }
 
-    public static async Task DownloadLatestXdvdfsAsync()
+    public async Task DownloadLatestXdvdfsAsync()
     {
         string apiUrl = "https://api.github.com/repos/antangelo/xdvdfs/releases/latest";
 
@@ -1152,7 +1216,7 @@ public static class ModManager
         File.Delete(zipPath);
     }
 
-    public static int MigrateLegacyMods(List<string> modDirectories)
+    public int MigrateLegacyMods(List<string> modDirectories)
     {
         int numMigrated = 0;
 
@@ -1167,7 +1231,7 @@ public static class ModManager
         return numMigrated;
     }
 
-    private static bool MigrateLegacyMod(string modDirectory, GamePlatform platform = GamePlatform.GameCube)
+    private bool MigrateLegacyMod(string modDirectory, GamePlatform platform = GamePlatform.GameCube)
     {
         // To migrate a legacy mod, do the following:
         // Deserialize mod.json, set its Platform to the platform parameter (default to GameCube), then serialize the mod.json back.
@@ -1183,12 +1247,12 @@ public static class ModManager
         mod.Platform = platform;
 
         // Serialize
-        mod.SaveModJson(false);
+        mod.SaveModJson(false, GetModPath(mod.ModId));
 
         return true;
     }
 
-    public static List<string> GetLegacyModDirectories()
+    public List<string> GetLegacyModDirectories()
     {
         // On startup, check for mods in old format (don't contain a Platform in mod.json)
 

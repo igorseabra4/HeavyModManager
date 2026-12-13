@@ -5,6 +5,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\HeavyModManager\HeavyModManager.csproj" />
     <ProjectReference Include="..\Updater\Updater.csproj" />
   </ItemGroup>
   <ItemGroup>

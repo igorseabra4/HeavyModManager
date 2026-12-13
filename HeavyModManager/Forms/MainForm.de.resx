@@ -295,4 +295,7 @@
   <data name="buttonAddMod.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
+  <data name="columnPriority.Text" xml:space="preserve">
+    <value>Priorität</value>
+  </data>
 </root>

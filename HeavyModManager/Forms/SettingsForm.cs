@@ -11,8 +11,11 @@ namespace HeavyModManager.Forms
 
         private string pcsx2DocsUrl = "https://pcsx2.net/docs/advanced/cli/";
 
-        public SettingsForm()
+        private readonly ModManager ModManager;
+
+        public SettingsForm(ModManager modManager)
         {
+            ModManager = modManager;
             InitializeComponent();
 
             // Update UI with current settings
