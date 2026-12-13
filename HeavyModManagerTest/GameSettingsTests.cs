@@ -23,6 +23,28 @@ public class GameSettingsTests
     }
 
     [Fact]
+    public void ActivateMod_AlreadyActive_DoesNotInvalidate()
+    {
+        Arrange(["alpha"], "alpha");
+
+        settings.ActivateMod("alpha");
+
+        Assert.Contains("alpha", settings.ActiveMods);
+        Assert.False(settings.Invalidated);
+    }
+
+    [Fact]
+    public void DeactivateMod_AlreadyInactive_DoesNotInvalidate()
+    {
+        Arrange(["alpha"]);
+
+        settings.DeactivateMod("alpha");
+
+        Assert.DoesNotContain("alpha", settings.ActiveMods);
+        Assert.False(settings.Invalidated);
+    }
+
+    [Fact]
     public void Sync_NewIds_AddsInGivenPriorityOrder()
     {
         Assert.True(settings.Sync(["bravo", "alpha"]));
