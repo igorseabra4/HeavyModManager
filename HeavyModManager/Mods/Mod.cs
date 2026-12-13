@@ -130,17 +130,16 @@ public class Mod
     /// Writes the mod to a JSON file.
     /// </summary>
     /// <param name="isEditing"></param>
-    public string SaveModJson(bool isEditing)
+    /// <param name="modPath">The directory in which to save the mod.</param>
+    public string SaveModJson(bool isEditing, string modPath)
     {
-        var modPath = ModManager.GetModPath(ModId);
-
         if (!Directory.Exists(modPath))
             Directory.CreateDirectory(modPath);
 
         if (File.Exists(IpsPatchBase64))
             IpsPatchBase64 = Convert.ToBase64String(File.ReadAllBytes(IpsPatchBase64));
 
-        var modJsonPath = ModManager.GetModJsonPath(ModId);
+        var modJsonPath = Path.Combine(modPath, "mod.json");
         File.WriteAllText(modJsonPath, JsonSerializer.Serialize(this));
 
         if (!isEditing)
@@ -152,7 +151,7 @@ public class Mod
         return modPath;
     }
 
-    public void RemoveRemoveFiles()
+    public void RemoveRemoveFiles(string gameFilesPath)
     {
         if (!string.IsNullOrWhiteSpace(RemoveFiles))
             foreach (var path in RemoveFiles.Split('\n'))
@@ -160,7 +159,7 @@ public class Mod
                 if (string.IsNullOrWhiteSpace(path))
                     continue;
 
-                var file = Path.Combine(ModManager.GameGameFilesPath, path);
+                var file = Path.Combine(gameFilesPath, path);
                 if (Directory.Exists(file))
                     Directory.Delete(file, true);
                 else if (File.Exists(file))
@@ -168,10 +167,10 @@ public class Mod
             }
     }
 
-    public void CopyFiles()
+    public void CopyFiles(string modFilesPath, string gameFilesPath)
     {
         var mergeFiles = MergeFiles.Replace('/', '\\').ToLower().Split('\n');
-        var root = ModManager.GetModFilesPath(ModId);
+        var root = modFilesPath;
 
         void CopyDirectory(string path)
         {
@@ -183,7 +182,7 @@ public class Mod
                 foreach (var file in Directory.GetFiles(path))
                 {
                     var relativePath = Path.GetRelativePath(root, file);
-                    var destinationFilePath = Path.Combine(ModManager.GameGameFilesPath, relativePath);
+                    var destinationFilePath = Path.Combine(gameFilesPath, relativePath);
                     var destinationFolder = Path.GetDirectoryName(destinationFilePath);
 
                     if (!Directory.Exists(destinationFolder))
@@ -204,14 +203,14 @@ public class Mod
         CopyDirectory(root);
     }
 
-    public void ApplyIniPatches()
+    public void ApplyIniPatches(string gameIniPath)
     {
         if (string.IsNullOrWhiteSpace(INIReplacements))
             return;
 
-        var ini = INIFile.FromPath(ModManager.GameGameINIPath);
+        var ini = INIFile.FromPath(gameIniPath);
         ini.ReplaceWith(INIFile.FromContents(INIReplacements));
-        ini.SaveTo(ModManager.GameGameINIPath);
+        ini.SaveTo(gameIniPath);
     }
 
     public bool ApplyIPSPatch(ref byte[] dol)

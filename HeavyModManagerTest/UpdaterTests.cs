@@ -90,6 +90,14 @@ public class UpdaterTests : IDisposable
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task AutomaticUpdateUsesSuppliedTimestampForThrottling()
+    {
+        var result = await AutomaticUpdater.Update(Path.Combine(root, "missing"), DateTimeOffset.UtcNow, throttle: true);
+
+        Assert.Equal(UpdateResult.Throttled, result);
+    }
+
+    [Fact]
     public void UpdateCheckTimestampSurvivesSettingsSerialization()
     {
         var timestamp = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);

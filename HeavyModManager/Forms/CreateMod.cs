@@ -8,8 +8,11 @@ namespace HeavyModManager.Forms;
 
 public partial class CreateMod : Form
 {
-    public CreateMod()
+    private readonly ModManager modManager;
+
+    public CreateMod(ModManager modManager)
     {
+        this.modManager = modManager;
         isEditing = false;
 
         InitializeComponent();
@@ -31,7 +34,7 @@ public partial class CreateMod : Form
         dateTimePickerUpdatedAt.Value = DateTime.Now;
 
         buttonIniImport.Enabled = false;
-        textBoxAuthor.Text = ModManager.DefaultModAuthor;
+        textBoxAuthor.Text = modManager.DefaultModAuthor;
     }
 
     private bool isEditing;
@@ -51,8 +54,9 @@ public partial class CreateMod : Form
             ((ComboBoxPlatformItem)comboBoxPlatform.SelectedItem).Platform == GamePlatform.GameCube;
     }
 
-    public CreateMod(Mod mod)
+    public CreateMod(ModManager modManager, Mod mod)
     {
+        this.modManager = modManager;
         isEditing = true;
 
         InitializeComponent();
@@ -209,7 +213,7 @@ public partial class CreateMod : Form
     {
         if (!isEditing)
         {
-            var existingModPath = ModManager.GetModPath(textBoxModId.Text);
+            var existingModPath = modManager.GetModPath(textBoxModId.Text);
             if (Directory.Exists(existingModPath))
             {
                 MessageBox.Show(GlobalResources.modIdAlreadyExists,
@@ -249,7 +253,7 @@ public partial class CreateMod : Form
             Platform = platform,
         };
 
-        string modPath = mod.SaveModJson(isEditing);
+        string modPath = mod.SaveModJson(isEditing, modManager.GetModPath(mod.ModId));
 
         if (!isEditing)
         {
@@ -530,7 +534,7 @@ public partial class CreateMod : Form
 
     private void buttonIniImport_Click(object sender, EventArgs e)
     {
-        if (!ModManager.GameBackupExists())
+        if (!modManager.GameBackupExists())
         {
             MessageBox.Show(GlobalResources.iniErrorGameBackupNotFound,
                 GlobalResources.gameBackupNotFoundTitle,
@@ -538,7 +542,7 @@ public partial class CreateMod : Form
             return;
         }
 
-        var modIniPath = Path.Combine(ModManager.GetModFilesPath(textBoxModId.Text), ModManager.GameIniFileName(prevGame));
+        var modIniPath = Path.Combine(modManager.GetModFilesPath(textBoxModId.Text), ModManager.GameIniFileName(prevGame));
 
         if (!File.Exists(modIniPath))
         {
@@ -550,7 +554,7 @@ public partial class CreateMod : Form
         }
 
         var iniFile = INIFile.FromPath(modIniPath);
-        var ogIniFile = INIFile.FromPath(ModManager.GameBackupINIPath);
+        var ogIniFile = INIFile.FromPath(modManager.GameBackupINIPath);
         var result = new List<string>();
 
         if (!string.IsNullOrWhiteSpace(richTextBoxINIValues.Text))

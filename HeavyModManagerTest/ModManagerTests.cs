@@ -20,34 +20,14 @@ public class ModManagerSerialCollection;
 [Collection("ModManager serial")]
 public class ModManagerTests : IDisposable
 {
-    private readonly Game originalGame;
-    private readonly GamePlatform originalPlatform;
-    private readonly GameSettings originalSettings;
-    private readonly ModCatalog originalCatalog;
-    private readonly string originalDolphinPath;
-    private readonly string originalPCSX2Path;
-    private readonly string originalXemuPath;
-    private readonly string originalImgBurnPath;
-
+    private readonly string startupPath = Path.Combine(Path.GetTempPath(), "HMM_ModManagerTest_" + Guid.NewGuid().ToString("N"));
+    private readonly ModManager ModManager;
     private readonly List<string> cleanupPaths = new();
 
     public ModManagerTests()
     {
-        originalGame = ModManager.CurrentGame;
-        originalPlatform = ModManager.CurrentPlatform;
-        originalSettings = ModManager.CurrentGameSettings;
-        originalCatalog = ModManager.Catalog;
-        originalDolphinPath = ModManager.DolphinPath;
-        originalPCSX2Path = ModManager.PCSX2Path;
-        originalXemuPath = ModManager.XemuPath;
-        originalImgBurnPath = ModManager.ImgBurnPath;
-
-        ModManager.CurrentGame = Game.Null;
-        ModManager.CurrentPlatform = GamePlatform.Unknown;
-        ModManager.DolphinPath = string.Empty;
-        ModManager.PCSX2Path = string.Empty;
-        ModManager.XemuPath = string.Empty;
-        ModManager.ImgBurnPath = string.Empty;
+        ModManager = new ModManager(startupPath);
+        TrackPath(startupPath);
     }
 
     public void Dispose()
@@ -59,15 +39,6 @@ public class ModManagerTests : IDisposable
             else if (File.Exists(path))
                 File.Delete(path);
         }
-
-        ModManager.CurrentGame = originalGame;
-        ModManager.CurrentPlatform = originalPlatform;
-        typeof(ModManager).GetProperty(nameof(ModManager.CurrentGameSettings))!.SetValue(null, originalSettings);
-        typeof(ModManager).GetProperty(nameof(ModManager.Catalog))!.SetValue(null, originalCatalog);
-        ModManager.DolphinPath = originalDolphinPath;
-        ModManager.PCSX2Path = originalPCSX2Path;
-        ModManager.XemuPath = originalXemuPath;
-        ModManager.ImgBurnPath = originalImgBurnPath;
     }
 
     private static void WriteFile(string path, string content)
@@ -80,7 +51,7 @@ public class ModManagerTests : IDisposable
 
     private void PrepareGame(Game game, GamePlatform platform)
     {
-        string path = Path.Combine(System.Windows.Forms.Application.StartupPath, "Games",
+        string path = Path.Combine(startupPath, "Games",
             ModManager.PlatformToShortString(platform), ModManager.GameToString(game));
         if (Directory.Exists(path) || File.Exists(path))
             throw new InvalidOperationException($"Refusing to use existing game data in test: {path}");
@@ -88,6 +59,91 @@ public class ModManagerTests : IDisposable
         Directory.CreateDirectory(path);
         TrackPath(path);
         ModManager.SetCurrentGamePlatform(game, platform);
+    }
+
+    [Fact]
+    public void InstancesKeepPathsSettingsAndCatalogsIndependent()
+    {
+        string otherPath = Path.Combine(startupPath, "other");
+        var other = new ModManager(otherPath);
+        Directory.CreateDirectory(startupPath);
+        Directory.CreateDirectory(otherPath);
+
+        ModManager.SetCurrentGamePlatform(Game.BFBB, GamePlatform.GameCube);
+        other.SetCurrentGamePlatform(Game.Scooby, GamePlatform.PlayStation2);
+        ModManager.DolphinPath = "first-dolphin.exe";
+        other.DolphinPath = "second-dolphin.exe";
+        ModManager.SaveSettings(new ModManagerSettings());
+        other.SaveSettings(new ModManagerSettings());
+
+        var mod = new Mod { ModId = "isolated", Game = Game.BFBB, Platform = GamePlatform.GameCube };
+        mod.SaveModJson(false, ModManager.GetModPath(mod.ModId));
+        ModManager.ReloadMods();
+        other.ReloadMods();
+
+        Assert.Equal(Path.Combine(startupPath, "settings.json"), ModManager.ModManagerSettingsPath);
+        Assert.Equal(Path.Combine(otherPath, "settings.json"), other.ModManagerSettingsPath);
+        Assert.Equal(Path.Combine(startupPath, "External", "xdvdfs", "xdvdfs.exe"), ModManager.XdvdfsPath);
+        Assert.Equal(Path.Combine(startupPath, "Games", "gc", "bfbb"), ModManager.GameFolderPath);
+        Assert.Equal(Path.Combine(otherPath, "Games", "ps2", "scooby"), other.GameFolderPath);
+        Assert.Contains("isolated", ModManager.CurrentGameSettings!.Mods);
+        Assert.Empty(other.CurrentGameSettings!.Mods);
+        Assert.NotNull(ModManager.Catalog!.Find("isolated"));
+        Assert.Null(other.Catalog!.Find("isolated"));
+
+        var reloaded = new ModManager(startupPath);
+        reloaded.LoadSettings();
+        Assert.Equal(Game.BFBB, reloaded.CurrentGame);
+        Assert.Equal(GamePlatform.GameCube, reloaded.CurrentPlatform);
+        Assert.Equal("first-dolphin.exe", reloaded.DolphinPath);
+        Assert.Equal(Game.Scooby, other.CurrentGame);
+        Assert.Equal("second-dolphin.exe", other.DolphinPath);
+    }
+
+    [Fact]
+    public void ZipInstallUsesTheProvidedManagerDirectory()
+    {
+        Directory.CreateDirectory(startupPath);
+        string archivePath = Path.Combine(startupPath, "mod.zip");
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            using var writer = new StreamWriter(archive.CreateEntry("mod.json").Open());
+            writer.Write("{\"ModId\":\"zip_mod\",\"ModName\":\"Test\"}");
+        }
+
+        var other = new ModManager(Path.Combine(startupPath, "other"));
+        WriteFile(Path.Combine(ModManager.GetModPath("zip_mod"), "keep.txt"), "keep");
+        WriteFile(Path.Combine(other.GetModPath("zip_mod"), "old.txt"), "old");
+        ZipManager.InstallMod(archivePath, other.ModsFolderPath);
+
+        Assert.Equal("keep", File.ReadAllText(Path.Combine(ModManager.GetModPath("zip_mod"), "keep.txt")));
+        Assert.False(File.Exists(Path.Combine(other.GetModPath("zip_mod"), "old.txt")));
+        var installed = JsonSerializer.Deserialize<Mod>(File.ReadAllText(other.GetModJsonPath("zip_mod")));
+        Assert.NotNull(installed);
+        Assert.Equal(GamePlatform.GameCube, installed.Platform);
+    }
+
+    [Fact]
+    public void ModFileOperationsUseExplicitPaths()
+    {
+        string modPath = Path.Combine(startupPath, "custom-mod");
+        string gameFiles = Path.Combine(startupPath, "custom-game");
+        string iniPath = Path.Combine(startupPath, "custom-ini", "game.ini");
+        var mod = new Mod { ModId = "different-id", RemoveFiles = "remove.txt", INIReplacements = "BOOT=NEW" };
+
+        Assert.Equal(modPath, mod.SaveModJson(false, modPath));
+        Assert.True(File.Exists(Path.Combine(modPath, "mod.json")));
+        WriteFile(Path.Combine(modPath, "files", "nested", "file.txt"), "mod data");
+        WriteFile(Path.Combine(gameFiles, "remove.txt"), "old data");
+        WriteFile(iniPath, "BOOT=OLD");
+
+        mod.RemoveRemoveFiles(gameFiles);
+        mod.CopyFiles(Path.Combine(modPath, "files"), gameFiles);
+        mod.ApplyIniPatches(iniPath);
+
+        Assert.False(File.Exists(Path.Combine(gameFiles, "remove.txt")));
+        Assert.Equal("mod data", File.ReadAllText(Path.Combine(gameFiles, "nested", "file.txt")));
+        Assert.Contains("BOOT=NEW", File.ReadAllText(iniPath));
     }
 
     [Fact]
@@ -508,8 +564,8 @@ public class ModManagerTests : IDisposable
         TrackPath(ModManager.GetModPath(bfbbId));
         TrackPath(ModManager.GetModPath(scoobyId));
 
-        bfbbMod.SaveModJson(false);
-        scoobyMod.SaveModJson(false);
+        bfbbMod.SaveModJson(false, ModManager.GetModPath(bfbbMod.ModId));
+        scoobyMod.SaveModJson(false, ModManager.GetModPath(scoobyMod.ModId));
 
         ModManager.CurrentGameSettings.Invalidated = false;
         ModManager.ReloadMods();
@@ -552,7 +608,7 @@ public class ModManagerTests : IDisposable
             RemoveFiles = "remove_me.txt",
             INIReplacements = "BOOT=FIRST\nFeature=one"
         };
-        firstMod.SaveModJson(false);
+        firstMod.SaveModJson(false, ModManager.GetModPath(firstMod.ModId));
         WriteFile(Path.Combine(ModManager.GetModFilesPath(firstModId), "priority.txt"), "first");
         WriteFile(Path.Combine(ModManager.GetModFilesPath(firstModId), "override.txt"), "first");
 
@@ -564,7 +620,7 @@ public class ModManagerTests : IDisposable
             Platform = GamePlatform.Unknown,
             INIReplacements = "Feature=two"
         };
-        secondMod.SaveModJson(false);
+        secondMod.SaveModJson(false, ModManager.GetModPath(secondMod.ModId));
         WriteFile(Path.Combine(ModManager.GetModFilesPath(secondModId), "override.txt"), "second");
 
         ModManager.ReloadMods();
@@ -613,7 +669,7 @@ public class ModManagerTests : IDisposable
             Platform = GamePlatform.Unknown,
             INIReplacements = "BOOT=SPECIAL"
         };
-        mod.SaveModJson(false);
+        mod.SaveModJson(false, ModManager.GetModPath(mod.ModId));
 
         ModManager.ReloadMods();
         ModManager.Invalidate();

@@ -12,8 +12,13 @@ namespace HeavyModManager;
 
 public partial class MainForm : Form
 {
-    public MainForm()
+    private readonly ModManager ModManager;
+
+    public MainForm() : this(new ModManager(Application.StartupPath)) { }
+
+    public MainForm(ModManager modManager)
     {
+        ModManager = modManager ?? throw new ArgumentNullException(nameof(modManager));
         showOnboarding = !File.Exists(ModManager.ModManagerSettingsPath);
         var settings = LoadSettings();
         // Set theme e.g. Classic/Dark
@@ -127,7 +132,7 @@ public partial class MainForm : Form
 
         foreach (var file in files)
             if (IsValidFile(file))
-                ZipManager.InstallMod(file);
+                ZipManager.InstallMod(file, ModManager.ModsFolderPath);
 
         ModManager.ReloadMods();
         ModManager.Invalidate();
@@ -322,14 +327,17 @@ public partial class MainForm : Form
         updateCheckInProgress = true;
         try
         {
-            UpdateResult result = await AutomaticUpdater.Update(throttle: !manual);
+            UpdateResult result = await AutomaticUpdater.Update(ModManager.StartupPath, ModManager.LastUpdateCheckUtc, throttle: !manual);
             if (result is UpdateResult.Updated or UpdateResult.NoUpdateAvailable or UpdateResult.UserDeclined)
+            {
+                ModManager.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
                 SaveSettings();
+            }
 
             switch (result)
             {
                 case UpdateResult.Updated:
-                    AutomaticUpdater.CloseForUpdate(this);
+                    AutomaticUpdater.CloseForUpdate(this, ModManager.StartupPath);
                     break;
                 case UpdateResult.NoUpdateAvailable:
                     if (manual)
@@ -528,7 +536,7 @@ public partial class MainForm : Form
 
     private void createModToolStripMenuItem_Click(object sender, EventArgs e)
     {
-        new CreateMod().ShowDialog();
+        new CreateMod(ModManager).ShowDialog();
         ModManager.ReloadMods();
         PopulateModList();
     }
@@ -538,7 +546,7 @@ public partial class MainForm : Form
         var mod = GetSelectedMod();
         if (mod != null)
         {
-            new CreateMod(mod).ShowDialog();
+            new CreateMod(ModManager, mod).ShowDialog();
             ModManager.ReloadMods();
             if (ModManager.CurrentGameSettings?.ActiveMods.Contains(mod.ModId) is true)
                 ModManager.Invalidate();
@@ -582,7 +590,7 @@ public partial class MainForm : Form
         {
             try
             {
-                ZipManager.ZipMod(mod.ModId, ZipManager.CreateModZipName(mod));
+                ZipManager.ZipMod(ModManager.GetModPath(mod.ModId), ZipManager.CreateModZipName(mod));
             }
             catch (Exception ex)
             {
@@ -1330,7 +1338,7 @@ public partial class MainForm : Form
 
     private void emulatorSettingsToolStripMenuItem_Click(object sender, EventArgs e)
     {
-        var settingsForm = new SettingsForm();
+        var settingsForm = new SettingsForm(ModManager);
         settingsForm.ShowDialog(this);
 
         UpdateActionButtons();

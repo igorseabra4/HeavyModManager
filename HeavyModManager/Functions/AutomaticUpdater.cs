@@ -28,14 +28,14 @@ namespace HeavyModManager.Functions
         /// <summary>
         /// Attempts to update the mod manager application via the external updater process.
         /// </summary>
-        public static async Task<UpdateResult> Update(bool throttle = false)
+        public static async Task<UpdateResult> Update(string startupPath, DateTimeOffset? lastUpdateCheckUtc, bool throttle = false)
         {
-            if (!ShouldCheckForUpdates(ModManager.LastUpdateCheckUtc, DateTimeOffset.UtcNow, throttle))
+            if (!ShouldCheckForUpdates(lastUpdateCheckUtc, DateTimeOffset.UtcNow, throttle))
                 return UpdateResult.Throttled;
 
             try
             {
-                string updaterPath = Path.Combine(Application.StartupPath, "Updater.exe");
+                string updaterPath = Path.Combine(startupPath, "Updater.exe");
                 if (!File.Exists(updaterPath))
                     throw new FileNotFoundException("Updater.exe not found.", updaterPath);
 
@@ -45,7 +45,7 @@ namespace HeavyModManager.Functions
                     StartInfo = new ProcessStartInfo
                     {
                         FileName = updaterPath,
-                        WorkingDirectory = Application.StartupPath,
+                        WorkingDirectory = startupPath,
                         UseShellExecute = false,
                     }
                 };
@@ -71,8 +71,6 @@ namespace HeavyModManager.Functions
                     2 => UpdateResult.UserDeclined,
                     _ => UpdateResult.Error,
                 };
-                if (result != UpdateResult.Error)
-                    ModManager.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
                 return result;
             }
             catch (Exception ex)
@@ -89,7 +87,7 @@ namespace HeavyModManager.Functions
             }
         }
 
-        public static void CloseForUpdate(Form form)
+        public static void CloseForUpdate(Form form, string startupPath)
         {
             string releasePath = pendingReleasePath ?? throw new InvalidOperationException("No update has been selected.");
             pendingReleasePath = null;
@@ -97,9 +95,9 @@ namespace HeavyModManager.Functions
             {
                 try
                 {
-                    var start = new ProcessStartInfo(Path.Combine(Application.StartupPath, "Updater.exe"))
+                    var start = new ProcessStartInfo(Path.Combine(startupPath, "Updater.exe"))
                     {
-                        WorkingDirectory = Application.StartupPath,
+                        WorkingDirectory = startupPath,
                         UseShellExecute = false,
                     };
                     start.ArgumentList.Add("--apply");

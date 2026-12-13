@@ -12,18 +12,9 @@ using Xunit;
 namespace HeavyModManagerTest;
 
 [Collection("ModManager serial")]
-public class MainFormBehaviorTests : IDisposable
+public class MainFormBehaviorTests
 {
-    private readonly Game originalGame = ModManager.CurrentGame;
-    private readonly GamePlatform originalPlatform = ModManager.CurrentPlatform;
-    private readonly GameSettings originalSettings = ModManager.CurrentGameSettings;
-
-    public void Dispose()
-    {
-        ModManager.CurrentGame = originalGame;
-        ModManager.CurrentPlatform = originalPlatform;
-        SetCurrentGameSettings(originalSettings);
-    }
+    private readonly ModManager ModManager = new ModManager(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "HMM_FormTest_" + Guid.NewGuid().ToString("N")));
 
     [Fact]
     public void ProgrammaticCheckOfActiveModDoesNotInvalidate()
@@ -150,14 +141,18 @@ public class MainFormBehaviorTests : IDisposable
         Assert.True(settings.Invalidated);
     }
 
-    private static MainForm CreateMainFormWithoutConstructor() =>
-        (MainForm)RuntimeHelpers.GetUninitializedObject(typeof(MainForm));
-
-    private static void SetCurrentGameSettings(GameSettings settings)
+    private MainForm CreateMainFormWithoutConstructor()
     {
-        var prop = typeof(ModManager).GetProperty("CurrentGameSettings", BindingFlags.Static | BindingFlags.Public)
+        var form = (MainForm)RuntimeHelpers.GetUninitializedObject(typeof(MainForm));
+        typeof(MainForm).GetField("ModManager", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(form, ModManager);
+        return form;
+    }
+
+    private void SetCurrentGameSettings(GameSettings settings)
+    {
+        var prop = typeof(ModManager).GetProperty("CurrentGameSettings", BindingFlags.Instance | BindingFlags.Public)
             ?? throw new MissingMemberException("Could not find CurrentGameSettings property.");
-        prop.SetValue(null, settings);
+        prop.SetValue(ModManager, settings);
     }
 
     private static void SetListViewWithTaggedMod(MainForm form, Mod mod)
