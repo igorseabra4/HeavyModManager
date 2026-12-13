@@ -595,10 +595,11 @@ public partial class MainForm : Form
         }
     }
 
-    private int programaticCheckChanges = 0;
-
     private void PopulateModList(string selectedModId = "")
     {
+        listViewMods.BeginUpdate();
+        try
+        {
         pictureBoxMod.Image = Resources.image_placeholder;
 
         labelModInfo.Text = "";
@@ -618,12 +619,15 @@ public partial class MainForm : Form
         foreach (var (index, mod) in ModManager.LoadOrder.Reverse().Index())
         {
             bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
-            if (active)
-                programaticCheckChanges++;
             listViewMods.Items.Add(ListViewItemFromMod(mod, index + 1, active, selectedModId == mod.ModId));
         }
 
         SortModList();
+        }
+        finally
+        {
+            listViewMods.EndUpdate();
+        }
         UpdateStatusLabel();
         UpdateActionButtons();
         ShowToolTip();
@@ -689,17 +693,12 @@ public partial class MainForm : Form
 
     private void listViewMods_ItemCheck(object sender, ItemCheckEventArgs e)
     {
-        if (programaticCheckChanges > 0)
-        {
-            programaticCheckChanges--;
-            return;
-        }
-        if (e.NewValue == e.CurrentValue)
-            return;
-
         var mod = (Mod)listViewMods.Items[e.Index].Tag;
+        bool active = e.NewValue == CheckState.Checked;
+        if (ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId) == active)
+            return;
 
-        if (e.NewValue == CheckState.Checked)
+        if (active)
             ModManager.CurrentGameSettings.ActivateMod(mod.ModId);
         else
             ModManager.CurrentGameSettings.DeactivateMod(mod.ModId);

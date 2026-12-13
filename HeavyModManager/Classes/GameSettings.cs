@@ -37,8 +37,8 @@ public class GameSettings
     /// <param name="modId">The ID of the mod to activate</param>
     public void ActivateMod(string modId)
     {
-        activeMods.Add(modId);
-        Invalidated = true;
+        if (activeMods.Add(modId))
+            Invalidated = true;
     }
 
     /// <summary>
@@ -47,8 +47,8 @@ public class GameSettings
     /// <param name="modId">The ID of the mod to deactivate</param>
     public void DeactivateMod(string modId)
     {
-        activeMods.Remove(modId);
-        Invalidated = true;
+        if (activeMods.Remove(modId))
+            Invalidated = true;
     }
 
     /// <summary>
