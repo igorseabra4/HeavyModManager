@@ -477,49 +477,132 @@ public static class ModManager
             Directory.Delete(path, true);
     }
 
+    public static async Task<Result> RestoreBackupRvzAsync(string rvzPath)
+    {
+        if (CurrentPlatform != GamePlatform.GameCube)
+            throw new InvalidOperationException("RVZ backups are only supported for GameCube games.");
+        if (!EmulatorPathIsSet(GamePlatform.GameCube))
+            throw new InvalidOperationException("Set the Dolphin executable path before creating a backup from RVZ.");
+
+        string dolphinToolPath = Path.Combine(DolphinExecutableFolderPath, "DolphinTool.exe");
+        if (!File.Exists(dolphinToolPath))
+            throw new FileNotFoundException("DolphinTool.exe was not found next to the configured Dolphin executable.", dolphinToolPath);
+
+        string gameFolder = GameFolderPath;
+        string backupPath = GameBackupPath;
+        Directory.CreateDirectory(gameFolder);
+        string extractionPath = Path.Combine(gameFolder, ".backup-rvz-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = dolphinToolPath,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("extract");
+            psi.ArgumentList.Add("-i");
+            psi.ArgumentList.Add(rvzPath);
+            psi.ArgumentList.Add("-o");
+            psi.ArgumentList.Add(extractionPath);
+            psi.ArgumentList.Add("-q");
+
+            using var process = Process.Start(psi) ?? throw new InvalidOperationException("Unable to start DolphinTool.");
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            string output = await outputTask;
+            string error = await errorTask;
+
+            if (process.ExitCode != 0 || !string.IsNullOrWhiteSpace(error))
+                throw new InvalidOperationException($"DolphinTool extraction failed (exit code {process.ExitCode}): {error}{output}");
+
+            ValidateBackupDirectory(extractionPath, GamePlatform.GameCube);
+            ReplaceBackupDirectory(extractionPath, backupPath);
+            return Result.Success;
+        }
+        finally
+        {
+            if (Directory.Exists(extractionPath))
+                Directory.Delete(extractionPath, true);
+        }
+    }
+
+    private static void ValidateBackupDirectory(string path, GamePlatform platform)
+    {
+        if (platform == GamePlatform.GameCube)
+        {
+            string filesPath = Path.Combine(path, "files");
+            string sysPath = Path.Combine(path, "sys");
+            string[] systemFiles = ["apploader.img", "bi2.bin", "boot.bin", "fst.bin", "main.dol"];
+            if (!Directory.Exists(filesPath) || !Directory.EnumerateFiles(filesPath, "*", SearchOption.AllDirectories).Any() ||
+                systemFiles.Any(file => !File.Exists(Path.Combine(sysPath, file))))
+                throw new InvalidDataException("The backup does not contain the expected GameCube files and system data.");
+        }
+        else if (!Directory.Exists(path) || !Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Any())
+        {
+            throw new InvalidDataException("The backup does not contain any files.");
+        }
+    }
+
+    private static void ReplaceBackupDirectory(string extractionPath, string backupPath)
+    {
+        string previousBackupPath = backupPath + ".previous-" + Guid.NewGuid().ToString("N");
+        bool hadBackup = Directory.Exists(backupPath);
+        if (hadBackup)
+            Directory.Move(backupPath, previousBackupPath);
+
+        try
+        {
+            Directory.Move(extractionPath, backupPath);
+        }
+        catch (Exception moveError) when (moveError is IOException or UnauthorizedAccessException)
+        {
+            if (hadBackup)
+            {
+                try
+                {
+                    Directory.Move(previousBackupPath, backupPath);
+                }
+                catch (Exception restoreError) when (restoreError is IOException or UnauthorizedAccessException)
+                {
+                    throw new AggregateException($"Could not install the new backup or restore the previous backup. The previous backup is at {previousBackupPath}.", moveError, restoreError);
+                }
+            }
+            throw;
+        }
+
+        if (hadBackup)
+            Directory.Delete(previousBackupPath, true);
+    }
+
     public static Result RestoreBackupIso(string isoPath)
     {
-        if (Directory.Exists(GameBackupPath))
-            Directory.Delete(GameBackupPath, true);
-
-        switch (CurrentPlatform)
+        var platform = CurrentPlatform;
+        string gameFolder = GameFolderPath;
+        string backupPath = GameBackupPath;
+        Directory.CreateDirectory(gameFolder);
+        string extractionPath = Path.Combine(gameFolder, ".backup-iso-" + Guid.NewGuid().ToString("N"));
+        try
         {
-            case GamePlatform.GameCube:
-                GameCubeImage image;
-                
-                try
-                {
-                    image = new GameCubeImage(isoPath);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Unable to read ISO: " + ex.Message, "Error reading ISO",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-
-                    return Result.Error;
-                }
-
-                Directory.CreateDirectory(GameBackupPath);
-                Directory.CreateDirectory(GameBackupFilesPath);
-                Directory.CreateDirectory(GameBackupSysPath);
-
-                try
-                {
-                    image.Dump(GameBackupFilesPath, GameBackupSysPath);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Unable to create backup from ISO: " + ex.Message, "Backup failed",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    Directory.Delete(GameBackupPath, true);
-                    return Result.Error;
-                }
-                break;
-            case GamePlatform.PlayStation2:
-                SevenZip.ExtractToDir(isoPath, GameBackupPath);
-                break;
-            case GamePlatform.Xbox:
-                {
+            switch (platform)
+            {
+                case GamePlatform.GameCube:
+                    var image = new GameCubeImage(isoPath);
+                    string filesPath = Path.Combine(extractionPath, "files");
+                    string sysPath = Path.Combine(extractionPath, "sys");
+                    Directory.CreateDirectory(filesPath);
+                    Directory.CreateDirectory(sysPath);
+                    image.Dump(filesPath, sysPath);
+                    break;
+                case GamePlatform.PlayStation2:
+                    int exitCode = SevenZip.ExtractToDir(isoPath, extractionPath);
+                    if (exitCode != 0)
+                        throw new InvalidDataException($"Error extracting PS2 ISO (7-Zip exit code {exitCode}).");
+                    break;
+                case GamePlatform.Xbox:
                     if (!XdvdfsIsDownloaded)
                         return Result.MissingXdvdfs;
 
@@ -531,68 +614,78 @@ public static class ModManager
                         RedirectStandardError = true,
                         CreateNoWindow = true
                     };
-
                     psi.ArgumentList.Add("unpack");
-                    psi.ArgumentList.Add(isoPath); // in
-                    psi.ArgumentList.Add(GameBackupPath); // out
+                    psi.ArgumentList.Add(isoPath);
+                    psi.ArgumentList.Add(extractionPath);
 
-                    using var process = Process.Start(psi);
-
-                    string output = process.StandardOutput.ReadToEnd();
-                    string error = process.StandardError.ReadToEnd();
-
-                    process.WaitForExit();
-
-                    if (!string.IsNullOrEmpty(error))
-                        throw new Exception("Error extracting Xbox ISO: " + error);
-
+                    using (var process = Process.Start(psi) ?? throw new InvalidOperationException("Unable to start xdvdfs."))
+                    {
+                        var outputTask = process.StandardOutput.ReadToEndAsync();
+                        var errorTask = process.StandardError.ReadToEndAsync();
+                        process.WaitForExit();
+                        string output = outputTask.GetAwaiter().GetResult();
+                        string error = errorTask.GetAwaiter().GetResult();
+                        if (process.ExitCode != 0 || !string.IsNullOrWhiteSpace(error))
+                            throw new InvalidOperationException($"Error extracting Xbox ISO (exit code {process.ExitCode}): {error}{output}");
+                    }
                     break;
-                }
-            default:
-                throw new NotImplementedException("Backup restore for this platform is not implemented yet.");
-        }
+                default:
+                    throw new NotImplementedException("Backup restore for this platform is not implemented yet.");
+            }
 
-        return Result.Success;
+            ValidateBackupDirectory(extractionPath, platform);
+            ReplaceBackupDirectory(extractionPath, backupPath);
+            return Result.Success;
+        }
+        finally
+        {
+            if (Directory.Exists(extractionPath))
+                Directory.Delete(extractionPath, true);
+        }
     }
 
     public static Result RestoreBackupFromFolder(string rootPath)
     {
         var fs = new Microsoft.VisualBasic.Devices.Computer().FileSystem;
+        var platform = CurrentPlatform;
+        string gameFolder = GameFolderPath;
+        string backupPath = GameBackupPath;
 
-        if (Directory.Exists(GameBackupPath))
-            Directory.Delete(GameBackupPath, true);
+        if (platform == GamePlatform.GameCube && Path.GetFileName(rootPath).Equals("sys", StringComparison.OrdinalIgnoreCase))
+            rootPath = Path.GetDirectoryName(rootPath) ?? rootPath;
 
-        // Create backup directory
-        Directory.CreateDirectory(GameBackupPath);
+        if (platform == GamePlatform.GameCube &&
+            (!Directory.Exists(Path.Combine(rootPath, "files")) || !Directory.Exists(Path.Combine(rootPath, "sys"))))
+            return Result.Error;
 
-        // We only care about these paths if it's a GC backup
-        if (CurrentPlatform == GamePlatform.GameCube)
+        string extractionPath = Path.Combine(gameFolder, ".backup-folder-" + Guid.NewGuid().ToString("N"));
+        string relativeStagingPath = Path.GetRelativePath(Path.GetFullPath(rootPath), Path.GetFullPath(extractionPath));
+        if (relativeStagingPath != ".." && !relativeStagingPath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+            !Path.IsPathRooted(relativeStagingPath))
+            throw new InvalidOperationException("The source folder cannot contain the backup staging directory.");
+
+        Directory.CreateDirectory(gameFolder);
+        try
         {
-            // If rootpath folder name is sys, go one folder up.
-            if (Path.GetFileName(rootPath).Equals("sys", StringComparison.OrdinalIgnoreCase))
-                rootPath = Path.GetDirectoryName(rootPath) ?? rootPath;
+            if (platform == GamePlatform.GameCube)
+            {
+                fs.CopyDirectory(Path.Combine(rootPath, "files"), Path.Combine(extractionPath, "files"));
+                fs.CopyDirectory(Path.Combine(rootPath, "sys"), Path.Combine(extractionPath, "sys"));
+            }
+            else
+            {
+                fs.CopyDirectory(rootPath, extractionPath);
+            }
 
-            var files = Path.Combine(rootPath, "files");
-            var sys = Path.Combine(rootPath, "sys");
-
-            if (!Directory.Exists(files))
-                return Result.Error;
-            
-            if (!Directory.Exists(sys))
-                return Result.Error;
-
-            Directory.CreateDirectory(GameBackupFilesPath);
-            Directory.CreateDirectory(GameBackupSysPath);
-
-            fs.CopyDirectory(files, GameBackupFilesPath);
-            fs.CopyDirectory(sys, GameBackupSysPath);
+            ValidateBackupDirectory(extractionPath, platform);
+            ReplaceBackupDirectory(extractionPath, backupPath);
+            return Result.Success;
         }
-        else
+        finally
         {
-            fs.CopyDirectory(rootPath, GameBackupPath);
+            if (Directory.Exists(extractionPath))
+                Directory.Delete(extractionPath, true);
         }
-
-        return Result.Success;
     }
 
     public static void Invalidate()

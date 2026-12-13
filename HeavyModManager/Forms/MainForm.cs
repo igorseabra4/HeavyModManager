@@ -600,29 +600,29 @@ public partial class MainForm : Form
         listViewMods.BeginUpdate();
         try
         {
-        pictureBoxMod.Image = Resources.image_placeholder;
+            pictureBoxMod.Image = Resources.image_placeholder;
 
-        labelModInfo.Text = "";
-        listViewMods.ListViewItemSorter = null;
-        listViewMods.Items.Clear();
+            labelModInfo.Text = "";
+            listViewMods.ListViewItemSorter = null;
+            listViewMods.Items.Clear();
 
-        editModToolStripMenuItem.Enabled = false;
-        deleteModToolStripMenuItem.Enabled = false;
-        zipModToolStripMenuItem.Enabled = false;
-        openModFolderToolStripMenuItem.Enabled = false;
+            editModToolStripMenuItem.Enabled = false;
+            deleteModToolStripMenuItem.Enabled = false;
+            zipModToolStripMenuItem.Enabled = false;
+            openModFolderToolStripMenuItem.Enabled = false;
 
-        editModToolStripMenuItemContext.Enabled = false;
-        deleteModToolStripMenuItemContext.Enabled = false;
-        zipModToolStripMenuItemContext.Enabled = false;
-        openModFolderToolStripMenuItemContext.Enabled = false;
+            editModToolStripMenuItemContext.Enabled = false;
+            deleteModToolStripMenuItemContext.Enabled = false;
+            zipModToolStripMenuItemContext.Enabled = false;
+            openModFolderToolStripMenuItemContext.Enabled = false;
 
-        foreach (var (index, mod) in ModManager.LoadOrder.Reverse().Index())
-        {
-            bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
-            listViewMods.Items.Add(ListViewItemFromMod(mod, index + 1, active, selectedModId == mod.ModId));
-        }
+            foreach (var (index, mod) in ModManager.LoadOrder.Reverse().Index())
+            {
+                bool active = ModManager.CurrentGameSettings.ActiveMods.Contains(mod.ModId);
+                listViewMods.Items.Add(ListViewItemFromMod(mod, index + 1, active, selectedModId == mod.ModId));
+            }
 
-        SortModList();
+            SortModList();
         }
         finally
         {
@@ -809,7 +809,9 @@ public partial class MainForm : Form
     {
         string platform = ModManager.PlatformToStringFull(ModManager.CurrentPlatform);
         string executableType = ModManager.PlatformToExecutable(ModManager.CurrentPlatform);
-        string title = $"Select {platform} ISO";
+        bool supportsRvz = ModManager.CurrentPlatform == GamePlatform.GameCube &&
+            ModManager.EmulatorPathIsSet(GamePlatform.GameCube);
+        string title = $"Select {platform} " + (supportsRvz ? "ISO or RVZ" : "ISO");
 
         if (ModManager.CurrentPlatform != GamePlatform.PlayStation2)
             title += $" or {executableType}";
@@ -819,7 +821,9 @@ public partial class MainForm : Form
         var openFile = new OpenFileDialog()
         {
             // TODO Localise strings
-            Filter = "ISO or main executable" + $"|*.iso;{executableType}|All files(*.*)|*.*",
+            Filter = supportsRvz
+                ? $"ISO, RVZ or main executable|*.iso;*.rvz;{executableType}|All files(*.*)|*.*"
+                : $"ISO or main executable|*.iso;{executableType}|All files(*.*)|*.*",
             Title = title
         };
 
@@ -831,8 +835,19 @@ public partial class MainForm : Form
                 Enabled = false;
                 ModManager.Result result = ModManager.Result.Error;
 
-                // Extract game from ISO (platform-dependent)
-                if (Path.GetExtension(openFile.FileName).ToLower().Equals(".iso"))
+                string extension = Path.GetExtension(openFile.FileName);
+                if (extension.Equals(".rvz", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        result = await ModManager.RestoreBackupRvzAsync(openFile.FileName);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("Error occurred while restoring backup from RVZ: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+                else if (extension.Equals(".iso", StringComparison.OrdinalIgnoreCase))
                 {
                     try
                     {
@@ -845,7 +860,14 @@ public partial class MainForm : Form
                 }
                 else
                 {
-                    result = ModManager.RestoreBackupFromFolder(Path.GetDirectoryName(openFile.FileName));
+                    try
+                    {
+                        result = ModManager.RestoreBackupFromFolder(Path.GetDirectoryName(openFile.FileName));
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("Error occurred while restoring backup from folder: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
                 }
 
                 if (result == ModManager.Result.Success)

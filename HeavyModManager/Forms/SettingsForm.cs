@@ -1,13 +1,5 @@
 ﻿using HeavyModManager.Functions;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Diagnostics;
-using System.Drawing;
-using System.Text;
-using System.Windows.Forms;
-using static System.Net.WebRequestMethods;
 
 namespace HeavyModManager.Forms
 {
