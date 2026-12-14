@@ -439,4 +439,19 @@ Supported games: Scooby, BFBB, Movie, Incredibles, Underminer, RatProto</value>
   <data name="unreadableModReadFailed" xml:space="preserve">
     <value>{0}: mod.json couldn't be read. {1}</value>
   </data>
+  <data name="installModErrorTitle" xml:space="preserve">
+    <value>Error adding mod</value>
+  </data>
+  <data name="installModMissingModJson" xml:space="preserve">
+    <value>Could not find mod.json on zip root of {0}. Are you sure this is a compatible mod?</value>
+  </data>
+  <data name="installModUnreadableModJson" xml:space="preserve">
+    <value>Could not read mod.json on {0}. Are you sure this is a compatible mod?</value>
+  </data>
+  <data name="installModInvalidModId" xml:space="preserve">
+    <value>The mod ID in {0} is not a valid folder name. Are you sure this is a compatible mod?</value>
+  </data>
+  <data name="installModUnsafeArchive" xml:space="preserve">
+    <value>{0} contains files that would be extracted outside its mod folder. The mod was not installed.</value>
+  </data>
 </root>
