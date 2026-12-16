@@ -424,6 +424,51 @@ namespace HeavyModManager.Forms {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Error adding mod.
+        /// </summary>
+        internal static string installModErrorTitle {
+            get {
+                return ResourceManager.GetString("installModErrorTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Could not find mod.json on zip root of {0}. Are you sure this is a compatible mod?.
+        /// </summary>
+        internal static string installModMissingModJson {
+            get {
+                return ResourceManager.GetString("installModMissingModJson", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Could not read mod.json on {0}. Are you sure this is a compatible mod?.
+        /// </summary>
+        internal static string installModUnreadableModJson {
+            get {
+                return ResourceManager.GetString("installModUnreadableModJson", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The mod ID in {0} is not a valid folder name. Are you sure this is a compatible mod?.
+        /// </summary>
+        internal static string installModInvalidModId {
+            get {
+                return ResourceManager.GetString("installModInvalidModId", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} contains files that would be extracted outside its mod folder. The mod was not installed..
+        /// </summary>
+        internal static string installModUnsafeArchive {
+            get {
+                return ResourceManager.GetString("installModUnsafeArchive", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to ISO or main.dol.
         /// </summary>
         internal static string isoOrMainDol {

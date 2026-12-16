@@ -1,4 +1,4 @@
-using HeavyModManager.Classes;
+﻿using HeavyModManager.Classes;
 using HeavyModManager.Enum;
 using HeavyModManager.Functions;
 using HeavyModManager.Mods;
@@ -114,7 +114,7 @@ public class ModManagerTests : IDisposable
         var other = new ModManager(Path.Combine(startupPath, "other"));
         WriteFile(Path.Combine(ModManager.GetModPath("zip_mod"), "keep.txt"), "keep");
         WriteFile(Path.Combine(other.GetModPath("zip_mod"), "old.txt"), "old");
-        ZipManager.InstallMod(archivePath, other.ModsFolderPath);
+        Assert.Equal(ZipManager.InstallResult.Success, ZipManager.ExtractMod(archivePath, other.ModsFolderPath));
 
         Assert.Equal("keep", File.ReadAllText(Path.Combine(ModManager.GetModPath("zip_mod"), "keep.txt")));
         Assert.False(File.Exists(Path.Combine(other.GetModPath("zip_mod"), "old.txt")));

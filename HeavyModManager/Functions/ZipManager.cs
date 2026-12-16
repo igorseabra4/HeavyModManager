@@ -1,4 +1,5 @@
 ﻿using HeavyModManager.Classes;
+using HeavyModManager.Forms;
 using HeavyModManager.Mods;
 using System.IO.Compression;
 using System.Text;
@@ -11,68 +12,101 @@ namespace HeavyModManager.Functions;
 /// </summary>
 public static class ZipManager
 {
+    /// <summary>
+    /// The outcome of <see cref="ExtractMod"/>.
+    /// </summary>
+    public enum InstallResult
+    {
+        /// <summary>The mod was extracted into its folder.</summary>
+        Success,
+        /// <summary>The archive has no <c>mod.json</c> at its root.</summary>
+        MissingModJson,
+        /// <summary>The archive's <c>mod.json</c> could not be read as a mod.</summary>
+        UnreadableModJson,
+        /// <summary>The mod's ID is not a single folder name inside the mods folder.</summary>
+        InvalidModId,
+        /// <summary>An archive entry would be extracted outside the mod's folder.</summary>
+        UnsafeArchive,
+    }
+
+    /// <summary>
+    /// Installs the mod in a ZIP archive, showing an error dialog if it cannot be installed.
+    /// </summary>
+    /// <param name="fileName">The path of the mod's ZIP archive.</param>
+    /// <param name="modsFolderPath">The folder that holds one folder per installed mod.</param>
     public static void InstallMod(string fileName, string modsFolderPath)
+    {
+        var result = ExtractMod(fileName, modsFolderPath);
+        if (result is InstallResult.Success)
+            return;
+
+        var name = Path.GetFileName(fileName);
+        var message = result switch
+        {
+            InstallResult.MissingModJson => string.Format(GlobalResources.installModMissingModJson, name),
+            InstallResult.UnreadableModJson => string.Format(GlobalResources.installModUnreadableModJson, name),
+            InstallResult.InvalidModId => string.Format(GlobalResources.installModInvalidModId, name),
+            _ => string.Format(GlobalResources.installModUnsafeArchive, name),
+        };
+        MessageBox.Show(message, GlobalResources.installModErrorTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
+    /// <summary>
+    /// Extracts the mod in a ZIP archive into its own folder in <paramref name="modsFolderPath"/>,
+    /// replacing any installed copy of the same mod.
+    /// </summary>
+    /// <remarks>
+    /// The archive is validated before anything on disk changes: the mod's ID must name a single folder directly
+    /// inside <paramref name="modsFolderPath"/>, and every entry must extract inside that folder.
+    /// A mod without a platform is migrated to <see cref="GamePlatform.GameCube"/>.
+    /// </remarks>
+    /// <param name="fileName">The path of the mod's ZIP archive.</param>
+    /// <param name="modsFolderPath">The folder that holds one folder per installed mod.</param>
+    /// <returns><see cref="InstallResult.Success"/> if the mod was installed; otherwise, why it was rejected.</returns>
+    public static InstallResult ExtractMod(string fileName, string modsFolderPath)
     {
         using var file = File.OpenRead(fileName);
         using var zip = new ZipArchive(file, ZipArchiveMode.Read);
         var zMod = zip.GetEntry("mod.json");
+        if (zMod is null)
+            return InstallResult.MissingModJson;
 
-        if (zMod == null)
-        {
-            // TODO: Localize!
-            MessageBox.Show($"Could not find mod.json on zip root of {Path.GetFileName(fileName)}. Are you sure this is a compatible mod?",
-                "Error adding mod", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
-        }
+        Mod? mod;
+        using (var reader = new StreamReader(zMod.Open(), Encoding.UTF8))
+            mod = JsonSerializer.Deserialize<Mod>(reader.ReadToEnd());
+        if (mod is null)
+            return InstallResult.UnreadableModJson;
 
-        using var zModStream = zMod.Open();
-        using StreamReader reader = new(zModStream, Encoding.UTF8);
-        var zModString = reader.ReadToEnd();
+        var modPath = ResolveModPath(modsFolderPath, mod.ModId);
+        if (modPath is null)
+            return InstallResult.InvalidModId;
 
-        var mod = JsonSerializer.Deserialize<Mod>(zModString);
-        if (mod == null)
-        {
-            // TODO: Localize!
-            MessageBox.Show($"Could not read mod.json on {Path.GetFileName(fileName)}. Are you sure this is a compatible mod?",
-                "Error adding mod", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
-        }
+        var modRoot = modPath + Path.DirectorySeparatorChar;
+        if (!zip.Entries.All(entry => Path.GetFullPath(entry.FullName, modRoot).StartsWith(modRoot, StringComparison.OrdinalIgnoreCase)))
+            return InstallResult.UnsafeArchive;
 
-        // Migrate old mods that don't have a platform set to GameCube by default.
-        // Older versions of HMM didn't support non-GameCube platforms
-        bool needToUpdateModJson = false;
-        if (mod.Platform == GamePlatform.Unknown)
-        {
-            needToUpdateModJson = true;
+        // Older versions of HMM only supported GameCube, so their mods have no platform set.
+        bool needToUpdateModJson = mod.Platform is GamePlatform.Unknown;
+        if (needToUpdateModJson)
             mod.Platform = GamePlatform.GameCube;
-        }
-
-        var modPath = Path.Combine(modsFolderPath, mod.ModId);
 
         if (Directory.Exists(modPath))
             Directory.Delete(modPath, true);
-        Directory.CreateDirectory(modPath);
+        zip.ExtractToDirectory(modPath, overwriteFiles: true);
 
-        foreach (var entry in zip.Entries)
-        {
-            // If the entry is a directory, FullName ends with '/'
-            // Can skip directories since they are created below
-            // - Pepperpot
-            if (entry.FullName.EndsWith('/'))
-                continue;
-
-            var destinationPath = Path.Combine(modPath, entry.FullName);
-
-            var destFolder = Path.GetDirectoryName(destinationPath);
-            if (!Directory.Exists(destFolder))
-                Directory.CreateDirectory(destFolder);
-
-            entry.ExtractToFile(destinationPath, true);
-        }
-
-        // Update mod.json with the correct platform in case it was migrated
         if (needToUpdateModJson)
             mod.SaveModJson(true, modPath);
+        return InstallResult.Success;
+    }
+
+    private static string? ResolveModPath(string modsFolderPath, string? modId)
+    {
+        if (string.IsNullOrEmpty(modId) || modId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return null;
+
+        var modsRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(modsFolderPath));
+        var modPath = Path.GetFullPath(modId, modsRoot);
+        return Path.GetDirectoryName(modPath) == modsRoot && Path.GetFileName(modPath) == modId ? modPath : null;
     }
 
     public static void ZipMod(string modPath, string fileName)
