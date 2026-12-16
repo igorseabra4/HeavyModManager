@@ -4,7 +4,6 @@ using HeavyModManager.Enum;
 using HeavyModManager.Forms;
 using HeavyModManager.Forms.Other;
 using HeavyModManager.Mods;
-using SevenZipLib;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
@@ -284,7 +283,6 @@ public class ModManager
     public string DolphinFolderPath { get; set; } = "";
     public string XemuPath { get; set; } = "";
     public string PCSX2Path { get; set; } = "";
-    public string ImgBurnPath { get; set; } = "";
     public string DolphinCommandLineArgs { get; set; } = "";
     public string XemuCommandLineArgs { get; set; } = "";
     public string PCSX2CommandLineArgs { get; set; } = "";
@@ -329,7 +327,6 @@ public class ModManager
         settings.DolphinFolderPath = DolphinFolderPath;
         settings.XemuPath = XemuPath;
         settings.PCSX2Path = PCSX2Path;
-        settings.ImgBurnPath = ImgBurnPath;
 
         settings.DolphinCommandLineArgs = DolphinCommandLineArgs;
         settings.XemuCommandLineArgs = XemuCommandLineArgs;
@@ -370,7 +367,6 @@ public class ModManager
         DolphinPath = (string.IsNullOrWhiteSpace(settings.DolphinPath) && File.Exists(defaultDolphinPath)) ? defaultDolphinPath : settings.DolphinPath;
         XemuPath = settings.XemuPath;
         PCSX2Path = settings.PCSX2Path;
-        ImgBurnPath = settings.ImgBurnPath;
 
         DolphinCommandLineArgs = settings.DolphinCommandLineArgs;
         XemuCommandLineArgs = settings.XemuCommandLineArgs;
@@ -605,9 +601,7 @@ public class ModManager
                     image.Dump(filesPath, sysPath);
                     break;
                 case GamePlatform.PlayStation2:
-                    int exitCode = SevenZip.ExtractToDir(isoPath, extractionPath);
-                    if (exitCode != 0)
-                        throw new InvalidDataException($"Error extracting PS2 ISO (7-Zip exit code {exitCode}).");
+                    IsoImage.Extract(isoPath, extractionPath);
                     break;
                 case GamePlatform.Xbox:
                     if (!XdvdfsIsDownloaded)
@@ -1030,7 +1024,7 @@ public class ModManager
 
         var result = await SaveISOAsync(runPath);
 
-        if (result is Result.MissingXdvdfs or Result.MissingImgBurn)
+        if (result is Result.MissingXdvdfs)
             return result;
 
         return Result.Success;
@@ -1048,7 +1042,6 @@ public class ModManager
     {
         Success,
         MissingXdvdfs,
-        MissingImgBurn,
         EmulatorNotFound,
         Error,
         MissingGameFile
@@ -1062,67 +1055,16 @@ public class ModManager
                 DiscImage.CreateFile(GameGamePath, path);
                 break;
             case GamePlatform.PlayStation2:
-            {
-                if (ImgBurnPath == "" || !File.Exists(ImgBurnPath))
-                    return Result.MissingImgBurn;
                 try
                 {
-                    var psiPs2 = new ProcessStartInfo
-                    {
-                        FileName = ImgBurnPath,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true
-                    };
-
-                    string label = "HEAVYIRON_" + ModManager.GameToString(CurrentGame).ToUpper() + "_HMM";
-
-                    psiPs2.ArgumentList.Add("/MODE");
-                    psiPs2.ArgumentList.Add("BUILD");
-                    psiPs2.ArgumentList.Add("/BUILDOUTPUTMODE");
-                    psiPs2.ArgumentList.Add("IMAGEFILE");
-                    psiPs2.ArgumentList.Add("/SRC");
-                    psiPs2.ArgumentList.Add(GameGamePath);
-                    psiPs2.ArgumentList.Add("/DEST");
-                    psiPs2.ArgumentList.Add(path);
-                    psiPs2.ArgumentList.Add("/FILESYSTEM");
-                    psiPs2.ArgumentList.Add("ISO9660 + UDF");
-                    psiPs2.ArgumentList.Add("/VOLUMELABEL");
-                    psiPs2.ArgumentList.Add(label);
-                    psiPs2.ArgumentList.Add("/ROOTFOLDER");
-                    psiPs2.ArgumentList.Add("YES");
-                    psiPs2.ArgumentList.Add("/RECURSESUBDIRECTORIES");
-                    psiPs2.ArgumentList.Add("YES");
-                    psiPs2.ArgumentList.Add("/NOIMAGEDETAILS");
-                    psiPs2.ArgumentList.Add("/START");
-                    psiPs2.ArgumentList.Add("/CLOSE");
-
-                    using var processPs2 = Process.Start(psiPs2)!;
-
-                    Task<string> outputTask = processPs2.StandardOutput.ReadToEndAsync();
-                    Task<string> errorTask = processPs2.StandardError.ReadToEndAsync();
-
-                    await processPs2.WaitForExitAsync();
-
-                    string outputPs2 = await outputTask;
-                    string errorPs2 = await errorTask;
-
-                    if (processPs2.ExitCode != 0)
-                        throw new Exception($"Error creating PS2 ISO (exit code {processPs2.ExitCode}): {errorPs2}");
+                    string label = "HEAVYIRON_" + GameToString(CurrentGame).ToUpper() + "_HMM";
+                    await Task.Run(() => IsoImage.Build(GameGamePath, path, label));
                 }
                 catch
                 {
                     return Result.Error;
                 }
-                finally
-                {
-                    string mdsPath = Path.ChangeExtension(path, ".mds");
-                    if (File.Exists(mdsPath))
-                        File.Delete(mdsPath);
-                }
                 break;
-            }
             case GamePlatform.Xbox:
             {
                 if (!XdvdfsIsDownloaded)
@@ -1212,103 +1154,6 @@ public class ModManager
         }
         return $"{len:0.##} {sizes[order]}";
     }
-
-    private static void ForceDeleteDirectory(string path)
-    {
-        var dirInfo = new DirectoryInfo(path);
-        ClearAttributesRecursive(dirInfo);
-        Directory.Delete(path, true);
-    }
-
-    private static void ClearAttributesRecursive(DirectoryInfo dir)
-    {
-        dir.Attributes = FileAttributes.Normal;
-
-        foreach (var subDir in dir.GetDirectories())
-            ClearAttributesRecursive(subDir);
-
-        foreach (var file in dir.GetFiles())
-            file.Attributes = FileAttributes.Normal;
-    }
-
-    //public static async Task DownloadAndExtractMkisofs()
-    //{
-    //    string baseDir = Path.Combine(Application.StartupPath, "External", "mkisofs");
-    //    Directory.CreateDirectory(baseDir);
-
-    //    string rarPath = Path.Combine(baseDir, "cdrtools.rar");
-
-    //    string url = "https://sourceforge.net/projects/cdrtfe/files/tools/binaries/cdrtools/cdrtools-3.02a10-bin-win32-patched.rar/download";
-
-    //    // 1. Download with manual redirect handling (like curl -L)
-    //    while (true)
-    //    {
-    //        var request = (HttpWebRequest)WebRequest.Create(url);
-    //        request.Method = "GET";
-    //        request.AllowAutoRedirect = false; // IMPORTANT
-    //        request.Accept = "*/*";
-    //        request.KeepAlive = true;
-
-    //        using var response = (HttpWebResponse)await request.GetResponseAsync();
-
-    //        // Handle redirect manually
-    //        if ((int)response.StatusCode >= 300 && (int)response.StatusCode < 400)
-    //        {
-    //            string? location = response.Headers["Location"];
-    //            if (string.IsNullOrEmpty(location))
-    //                throw new Exception("Redirect with no location");
-
-    //            // Handle relative redirects
-    //            if (!location.StartsWith("http"))
-    //            {
-    //                var baseUri = new Uri(url);
-    //                location = new Uri(baseUri, location).ToString();
-    //            }
-
-    //            url = location;
-    //            continue;
-    //        }
-
-    //        // Final response → save file
-    //        using (var responseStream = response.GetResponseStream())
-    //        using (var fileStream = new FileStream(rarPath, FileMode.Create, FileAccess.Write, FileShare.None))
-    //        {
-    //            await responseStream.CopyToAsync(fileStream);
-    //        }
-
-    //        break;
-    //    }
-
-    //    // 2. Extract
-    //    SevenZipLib.SevenZip.ExtractToDir(rarPath, Path.GetDirectoryName(MkisofsPath));
-
-    //    if (File.Exists(MkisofsPath))
-    //    {
-    //        // Delete other files except mkisofs.exe
-    //        foreach (var file in Directory.GetFiles(Path.GetDirectoryName(MkisofsPath)))
-    //        {
-    //            if (!file.EndsWith("mkisofs.exe", StringComparison.OrdinalIgnoreCase))
-    //            {
-    //                File.Delete(file);
-    //            }
-    //        }
-    //        // Delete folders
-    //        foreach (var dir in Directory.GetDirectories(Path.GetDirectoryName(MkisofsPath)))
-    //        {
-    //            ForceDeleteDirectory(dir);
-    //        }
-    //    }
-
-    //    // Download cygwin1.dll
-    //    var cygwinDllUrl = "https://raw.githubusercontent.com/FormLink/cygwin-files/master/cygwin1.dll";
-    //    // Download and put in same folder as mkisofs
-
-    //    string outputPath = Path.Combine(Path.GetDirectoryName(MkisofsPath), "cygwin1.dll");
-
-    //    using HttpClient client = new HttpClient();
-    //    byte[] fileBytes = await client.GetByteArrayAsync(cygwinDllUrl);
-    //    await File.WriteAllBytesAsync(outputPath, fileBytes);
-    //}
 
     public async Task DownloadLatestXdvdfsAsync()
     {

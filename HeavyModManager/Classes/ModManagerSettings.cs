@@ -1,7 +1,6 @@
 ﻿using HeavyModManager.Enum;
 using HeavyModManager.Forms.Other;
 using System.Text.Json.Serialization;
-using System.Windows.Forms.Design;
 
 namespace HeavyModManager.Classes;
 
@@ -53,9 +52,6 @@ public class ModManagerSettings
     public string PCSX2CommandLineArgs { get; set; }
 
     [JsonInclude]
-    public string ImgBurnPath { get; set; }
-
-    [JsonInclude]
     public string DefaultModAuthor { get; set; }
 
     [JsonInclude]
@@ -97,9 +93,6 @@ public class ModManagerSettings
     [JsonInclude]
     public SystemColorMode Theme { get; set; }
 
-    public static string DefaultImgBurnPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "ImgBurn", "ImgBurn.exe");
-
-
     /// <summary>
     /// Initializes a new instance of the <see cref="ModManagerSettings"/> class.
     /// </summary>
@@ -114,7 +107,6 @@ public class ModManagerSettings
         DolphinFolderPath = "";
         XemuPath = "";
         PCSX2Path = "";
-        ImgBurnPath = DefaultImgBurnPath;
 
         DolphinCommandLineArgs = "";
         XemuCommandLineArgs = "";
