@@ -377,31 +377,29 @@ public class ModManagerTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Ps2ArchiveBackupRequiresExtractedFiles(bool hasFile)
+    public void Ps2IsoBackupRequiresExtractedFiles(bool hasFile)
     {
         PrepareGame(Game.BFBB, GamePlatform.PlayStation2);
         string marker = Path.Combine(ModManager.GameBackupPath, "old.txt");
         WriteFile(marker, "old");
-        string archivePath = Path.Combine(Path.GetTempPath(), "HMM_Archive_" + Guid.NewGuid().ToString("N") + ".zip");
-        TrackPath(archivePath);
-        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
-        {
-            if (hasFile)
-            {
-                using var writer = new StreamWriter(archive.CreateEntry("game.dat").Open());
-                writer.Write("new");
-            }
-        }
+        string sourcePath = Path.Combine(Path.GetTempPath(), "HMM_IsoSource_" + Guid.NewGuid().ToString("N"));
+        string isoPath = sourcePath + ".iso";
+        TrackPath(sourcePath);
+        TrackPath(isoPath);
+        Directory.CreateDirectory(sourcePath);
+        if (hasFile)
+            WriteFile(Path.Combine(sourcePath, "GAME.DAT"), "new");
+        IsoImage.Build(sourcePath, isoPath, "HMM_TEST");
 
         if (hasFile)
         {
-            Assert.Equal(ModManager.Result.Success, ModManager.RestoreBackupIso(archivePath));
-            Assert.Equal("new", File.ReadAllText(Path.Combine(ModManager.GameBackupPath, "game.dat")));
+            Assert.Equal(ModManager.Result.Success, ModManager.RestoreBackupIso(isoPath));
+            Assert.Equal("new", File.ReadAllText(Path.Combine(ModManager.GameBackupPath, "GAME.DAT")));
             Assert.False(File.Exists(marker));
         }
         else
         {
-            Assert.Throws<InvalidDataException>(() => ModManager.RestoreBackupIso(archivePath));
+            Assert.Throws<InvalidDataException>(() => ModManager.RestoreBackupIso(isoPath));
             Assert.Equal("old", File.ReadAllText(marker));
         }
         Assert.Empty(Directory.GetDirectories(ModManager.GameFolderPath, ".backup-iso-*"));
@@ -457,15 +455,10 @@ public class ModManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task SaveIsoReturnsToolMissingForPs2AndXboxWhenToolsAreNotConfigured()
+    public async Task SaveIsoReturnsMissingXdvdfsForXboxWhenXdvdfsIsNotDownloaded()
     {
         if (ModManager.XdvdfsIsDownloaded)
             throw new InvalidOperationException("Refusing to run the missing-tool test with xdvdfs installed.");
-
-        PrepareGame(Game.BFBB, GamePlatform.PlayStation2);
-
-        ModManager.ImgBurnPath = string.Empty;
-        Assert.Equal(ModManager.Result.MissingImgBurn, await ModManager.SaveISOAsync(Path.Combine(Path.GetTempPath(), "dummy_ps2.iso")));
 
         PrepareGame(Game.BFBB, GamePlatform.Xbox);
         Assert.Equal(ModManager.Result.MissingXdvdfs, await ModManager.SaveISOAsync(Path.Combine(Path.GetTempPath(), "dummy_xbox.iso")));
